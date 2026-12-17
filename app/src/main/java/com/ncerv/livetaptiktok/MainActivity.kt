@@ -17,6 +17,7 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
+import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 
@@ -26,16 +27,28 @@ class MainActivity : Activity() {
     private lateinit var permissionsView: TextView
     private lateinit var cpsView: TextView
     private lateinit var cpsSeek: SeekBar
+    private lateinit var adaptiveSwitch: Switch
     private lateinit var statsView: TextView
 
     private val stateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             statusView.text = intent?.getStringExtra("state") ?: "DETENIDO"
-            val sent = intent?.getIntExtra("sent", 0) ?: 0
+            val attempted = intent?.getIntExtra("attempted", 0) ?: 0
+            val accepted = intent?.getIntExtra("accepted", 0) ?: 0
             val done = intent?.getIntExtra("completed", 0) ?: 0
             val cancelled = intent?.getIntExtra("cancelled", 0) ?: 0
             val rejected = intent?.getIntExtra("rejected", 0) ?: 0
-            statsView.text = "Enviados: $sent · Completados por Android: $done · Cancelados: $cancelled · Rechazados: $rejected"
+            val effectiveCps = intent?.getFloatExtra("effective_cps", 0f) ?: 0f
+            val averageMs = intent?.getLongExtra("average_gesture_ms", 0L) ?: 0L
+            val completionPercent = intent?.getFloatExtra("completion_percent", 0f) ?: 0f
+            val activeCps = intent?.getIntExtra("active_cps", currentCps()) ?: currentCps()
+            val adaptive = intent?.getBooleanExtra("adaptive_enabled", false) ?: false
+            statsView.text = String.format(
+                java.util.Locale.US,
+                "Intentos: %d · Aceptados: %d\nCompletados: %d · Cancelados: %d · Rechazados: %d\nCPS efectivo (ventana 5 s): %.2f · Activo: %d CPS%s\nFinalización: %.1f%% · Latencia media: %d ms",
+                attempted, accepted, done, cancelled, rejected, effectiveCps, activeCps,
+                if (adaptive) " (AUTO)" else "", completionPercent, averageMs
+            )
         }
     }
 
@@ -66,6 +79,9 @@ class MainActivity : Activity() {
             val cps = currentCps()
             cpsSeek.progress = cps - 1
             updateCpsLabel(cps)
+        }
+        if (::adaptiveSwitch.isInitialized) {
+            adaptiveSwitch.isChecked = prefs.getBoolean("adaptive_enabled", false)
         }
         if (::statusView.isInitialized) {
             statusView.text = when (prefs.getString("session_state", "STOPPED")) {
@@ -145,8 +161,26 @@ class MainActivity : Activity() {
             })
         }
         speedCard.addView(cpsSeek)
+        adaptiveSwitch = Switch(this).apply {
+            text = "Velocidad adaptativa"
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            isChecked = prefs.getBoolean("adaptive_enabled", false)
+            setOnCheckedChangeListener { _, checked ->
+                prefs.edit().putBoolean("adaptive_enabled", checked).apply()
+                sendBroadcast(
+                    Intent(TapAccessibilityService.ACTION_CONFIG)
+                        .setPackage(packageName)
+                        .putExtra("cps", currentCps())
+                        .putExtra("adaptive", checked)
+                )
+            }
+        }
+        speedCard.addView(adaptiveSwitch, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(48)
+        ).apply { topMargin = dp(4) })
         speedCard.addView(TextView(this).apply {
-            text = "Rango: 1–30 CPS. La velocidad efectiva depende del tiempo que Android tarde en completar cada gesto."
+            text = "Rango manual: 1–30 CPS. En modo adaptativo, el valor elegido es el límite máximo; la aplicación empieza de forma conservadora y ajusta la frecuencia según los callbacks de Android."
             textSize = 12f
             setTextColor(0xFFABB6C8.toInt())
         })
@@ -257,12 +291,22 @@ class MainActivity : Activity() {
     private fun currentCps() = prefs.getInt("cps", 10).coerceIn(1, 30)
 
     private fun updateCpsLabel(cps: Int) {
-        cpsView.text = "$cps CPS  ·  intervalo teórico " + (1000 / cps) + " ms"
+        val adaptive = prefs.getBoolean("adaptive_enabled", false)
+        cpsView.text = if (adaptive) {
+            "$cps CPS máx. · modo adaptativo"
+        } else {
+            "$cps CPS  ·  intervalo teórico " + (1000 / cps) + " ms"
+        }
     }
 
     private fun saveCps(cps: Int) {
         prefs.edit().putInt("cps", cps).apply()
-        sendBroadcast(Intent(TapAccessibilityService.ACTION_CONFIG).setPackage(packageName).putExtra("cps", cps))
+        sendBroadcast(
+            Intent(TapAccessibilityService.ACTION_CONFIG)
+                .setPackage(packageName)
+                .putExtra("cps", cps)
+                .putExtra("adaptive", prefs.getBoolean("adaptive_enabled", false))
+        )
     }
 
     private fun sendCommand(command: String) {
