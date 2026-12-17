@@ -205,7 +205,7 @@ class TapAccessibilityService : AccessibilityService() {
     }
 
     private fun evaluateAdaptiveRate() {
-        if (!adaptiveEnabled || sessionState != "RUNNING") return
+        if (!adaptiveEnabled || sessionState != "RUNNING" || !tiktokForeground) return
         val now = SystemClock.uptimeMillis()
         val controller = adaptiveController ?: return
         val before = controller.currentCps
