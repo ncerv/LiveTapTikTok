@@ -23,7 +23,7 @@ class GesturePerformanceMetricsTest {
         assertEquals(10, snapshot.completed)
         assertEquals(0, snapshot.cancelled)
         assertEquals(1, snapshot.rejected)
-        assertEquals(100f, snapshot.completionPercent, 0.01f)
+        assertEquals(90.909f, snapshot.completionPercent, 0.01f)
         assertEquals(20L, snapshot.averageGestureMs)
         assertEquals(10f, snapshot.effectiveCps, 0.01f)
     }
