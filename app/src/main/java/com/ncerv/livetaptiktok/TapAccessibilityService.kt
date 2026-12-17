@@ -30,8 +30,8 @@ class TapAccessibilityService : AccessibilityService() {
     private val tapTask = object : Runnable {
         override fun run() {
             if (!running || !tiktokForeground) return
-            val x = prefs.getInt("x", 180) + 29
-            val y = prefs.getInt("y", 420) + 29
+            val x = prefs.getInt("x", 180) + 37
+            val y = prefs.getInt("y", 420) + 37
             val path = Path().apply { moveTo(x.toFloat(), y.toFloat()) }
             val gesture = GestureDescription.Builder()
                 .addStroke(GestureDescription.StrokeDescription(path, 0, 35))
@@ -54,9 +54,6 @@ class TapAccessibilityService : AccessibilityService() {
         if (nowTikTok != tiktokForeground) {
             tiktokForeground = nowTikTok
             if (nowTikTok) {
-                if (android.provider.Settings.canDrawOverlays(this)) {
-                    startService(Intent(this, TapOverlayService::class.java))
-                }
                 if (running) scheduleTap()
             } else handler.removeCallbacks(tapTask)
         }
