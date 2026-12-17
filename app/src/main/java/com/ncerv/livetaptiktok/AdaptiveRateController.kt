@@ -46,7 +46,9 @@ class AdaptiveRateController(
         val requestedPeriodMs = ceil(1_000.0 / currentCps).toLong().coerceAtLeast(1L)
 
         if (attemptsDelta >= 3 && outcomeCount >= 3) {
-            val hasFailures = cancelledDelta > 0 || rejectedDelta > 0
+            val failureCount = cancelledDelta + rejectedDelta
+            val failureRate = failureCount.toFloat() / attemptsDelta.coerceAtLeast(1)
+            val hasFailures = failureCount >= 2 || failureRate >= 0.02f
             val latencyTooHigh = completedDelta >= 3 &&
                 avgWindowMs >= requestedPeriodMs * 0.90
 
