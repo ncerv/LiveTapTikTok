@@ -142,7 +142,7 @@ class TapOverlayService : Service() {
         }
         header.addView(title, LinearLayout.LayoutParams(0, dp(38), 1f))
         val close = makeButton("×", 0xFF6B3542.toInt(), dp(38), dp(36))
-        close.setOnClickListener { stopSelf() }
+        close.setOnClickListener { sendCommand("pause"); stopSelf() }
         header.addView(close)
         header.setOnTouchListener(object : View.OnTouchListener {
             var downX = 0f
@@ -237,10 +237,16 @@ class TapOverlayService : Service() {
         }
         clampPanelPosition(width)
         wm.addView(root, panelParams)
-        updateState(
-            if (prefs.getBoolean("accessibility_connected", false)) "DETENIDO" else "ACTIVA ACCESIBILIDAD",
-            0, 0, 0, currentCps()
-        )
+        val initialState = if (!prefs.getBoolean("accessibility_connected", false)) {
+            "ACTIVA ACCESIBILIDAD"
+        } else {
+            when (prefs.getString("session_state", "STOPPED")) {
+                "RUNNING" -> "ESPERANDO TIKTOK"
+                "PAUSED" -> "PAUSADO"
+                else -> "DETENIDO"
+            }
+        }
+        updateState(initialState, 0, 0, 0, currentCps())
     }
 
     private fun createTargetMarker() {
