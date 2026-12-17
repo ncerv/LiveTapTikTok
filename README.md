@@ -4,7 +4,7 @@
 - The gesture loop remains strictly sequential: no new dispatchGesture() call is started until the prior callback completes or cancels.
 - Android metrics are split into attempts, accepted dispatches, completed callbacks, cancelled callbacks and immediate rejections.
 - Effective CPS is computed from completed callbacks in a rolling 5-second window; average gesture latency is measured from dispatch request to Android callback.
-- Completion percentage is completed callbacks divided by dispatches accepted by Android. None of these counters represent TikTok likes.
+- Completion percentage is completed callbacks divided by all dispatch attempts, so immediate dispatch rejections are reflected. None of these counters represent TikTok likes.
 - Manual CPS remains unchanged when adaptive mode is off. When enabled, the selected manual CPS is the ceiling; the controller starts at up to 5 CPS, rises by one after two healthy windows, and backs off by two after cancellations, rejections, or high callback latency.
 - Adaptive measurements and thresholds are conservative heuristics. They must be evaluated on a physical device because Android load, accessibility callback latency and app lifecycle vary by device.
 
