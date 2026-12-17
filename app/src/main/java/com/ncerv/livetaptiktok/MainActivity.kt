@@ -9,6 +9,7 @@ import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 
 class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -33,7 +34,9 @@ class MainActivity : Activity() {
                 if (!Settings.canDrawOverlays(this@MainActivity)) {
                     startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                         Uri.parse("package:$packageName")))
-                } else startOverlay()
+                } else {
+                    Toast.makeText(this@MainActivity, "El permiso de ventana flotante ya está activo.", Toast.LENGTH_SHORT).show()
+                }
             }
         })
         root.addView(Button(this).apply {
@@ -42,14 +45,23 @@ class MainActivity : Activity() {
         })
         root.addView(Button(this).apply {
             text = "Mostrar selector flotante"
-            setOnClickListener {
-                if (Settings.canDrawOverlays(this@MainActivity)) startOverlay()
-            }
+            setOnClickListener { startOverlay() }
         })
         setContentView(root)
     }
 
     private fun startOverlay() {
-        startService(Intent(this, TapOverlayService::class.java))
+        if (!Settings.canDrawOverlays(this)) {
+            Toast.makeText(this, "Primero activa el permiso de ventana flotante.", Toast.LENGTH_LONG).show()
+            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+            return
+        }
+
+        try {
+            startService(Intent(this, TapOverlayService::class.java))
+            Toast.makeText(this, "Selector flotante iniciado.", Toast.LENGTH_SHORT).show()
+        } catch (error: Exception) {
+            Toast.makeText(this, "No se pudo mostrar el selector: ${error.javaClass.simpleName}", Toast.LENGTH_LONG).show()
+        }
     }
 }
