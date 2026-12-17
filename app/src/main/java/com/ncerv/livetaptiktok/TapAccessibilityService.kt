@@ -213,6 +213,9 @@ class TapAccessibilityService : AccessibilityService() {
         if (after != before) {
             nextTapDue = now
             handler.removeCallbacks(tapTask)
+            if (!gestureInFlight && tiktokForeground && accessibilityReady) {
+                scheduleNextTap()
+            }
         }
     }
 
