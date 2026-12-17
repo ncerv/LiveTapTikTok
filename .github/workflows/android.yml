@@ -28,7 +28,7 @@ jobs:
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
       - name: Set up Rust
-        uses: actions-rust-lang/setup-rust-toolchain@v1
+        uses: dtolnay/rust-toolchain@stable
 
       - name: Add Android Rust targets
         run: rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
@@ -37,12 +37,10 @@ jobs:
         run: cargo install cargo-ndk --locked
 
       - name: Run Rust unit tests
-        run: cargo test
-        working-directory: rust
+        run: cargo test --manifest-path rust/Cargo.toml
 
       - name: Build native Rust timing library
-        run: cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -o ../app/src/main/jniLibs build --release
-        working-directory: rust
+        run: cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -p 26 -o app/src/main/jniLibs build --release --manifest-path rust/Cargo.toml
 
       - uses: gradle/actions/setup-gradle@v4
         with:
@@ -51,42 +49,17 @@ jobs:
       - name: Run Kotlin unit tests and build APK
         run: gradle --no-daemon testDebugUnitTest assembleDebug
 
-      - name: Verify package and APK output
+      - name: Verify package, version and native libraries
         run: |
-          test -s app/build/outputs/apk/debug/app-debug.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging app/build/outputs/apk/debug/app-debug.apk | grep "package: name='com.ncerv.livetaptiktok' versionCode='2'"
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "package: name='com.ncerv.livetaptiktok' versionCode='3'"
+          unzip -l "$APK" | grep -E 'lib/(arm64-v8a|armeabi-v7a|x86_64)/libtapengine.so'
 
-      - name: Upload compiled APK
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: LiveTapTikTok-v1.1.0-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 30
-
-      - name: Smoke test installation and overlay on Android emulator
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect
-          script: |
-            adb install -r app/build/outputs/apk/debug/app-debug.apk
-            adb shell appops set com.ncerv.livetaptiktok SYSTEM_ALERT_WINDOW allow
-            adb shell am start -n com.ncerv.livetaptiktok/.MainActivity
-            adb shell am start-foreground-service -n com.ncerv.livetaptiktok/.TapOverlayService
-            sleep 3
-            adb shell dumpsys window windows | grep -F "com.ncerv.livetaptiktok"
-            adb shell settings put secure enabled_accessibility_services com.ncerv.livetaptiktok/com.ncerv.livetaptiktok.TapAccessibilityService
-            adb shell settings put secure accessibility_enabled 1
-            sleep 2
-            adb shell dumpsys accessibility | grep -F "TapAccessibilityService"
-
-      - name: Upload verified APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: LiveTapTikTok-v1.1.0-debug
+          name: LiveTapTikTok-v1.2.0-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30

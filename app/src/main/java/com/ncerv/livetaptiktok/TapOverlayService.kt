@@ -12,6 +12,7 @@ import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.Point
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.IBinder
@@ -29,25 +30,33 @@ class TapOverlayService : Service() {
     private val prefs by lazy { getSharedPreferences("livetap", MODE_PRIVATE) }
     private lateinit var wm: WindowManager
     private var panelView: LinearLayout? = null
+    private var expandedContent: LinearLayout? = null
     private var markerView: TextView? = null
     private lateinit var panelParams: WindowManager.LayoutParams
     private lateinit var markerParams: WindowManager.LayoutParams
     private var stateLabel: TextView? = null
     private var statsLabel: TextView? = null
     private var cpsLabel: TextView? = null
-    private var startPauseButton: TextView? = null
+    private var startButton: TextView? = null
+    private var minimizeButton: TextView? = null
     private var receiverRegistered = false
+    private var panelExpanded = true
+    private var markerPassThrough = false
 
     private val stateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
-                TapAccessibilityService.ACTION_STATE -> updateState(
-                    intent.getStringExtra("state") ?: "DETENIDO",
-                    intent.getIntExtra("completed", 0),
-                    intent.getIntExtra("cancelled", 0),
-                    intent.getIntExtra("rejected", 0),
-                    intent.getIntExtra("cps", currentCps())
-                )
+                TapAccessibilityService.ACTION_STATE -> {
+                    val state = intent.getStringExtra("state") ?: "DETENIDO"
+                    updateState(
+                        state,
+                        intent.getIntExtra("sent", 0),
+                        intent.getIntExtra("completed", 0),
+                        intent.getIntExtra("cancelled", 0),
+                        intent.getIntExtra("rejected", 0),
+                        intent.getIntExtra("cps", currentCps())
+                    )
+                }
                 TapAccessibilityService.ACTION_CONFIG -> {
                     val cps = intent.getIntExtra("cps", currentCps()).coerceIn(1, 30)
                     prefs.edit().putInt("cps", cps).apply()
@@ -88,10 +97,10 @@ class TapOverlayService : Service() {
             @Suppress("DEPRECATION")
             Notification.Builder(this)
         }
-        val notification: Notification = builder
+        val notification = builder
             .setSmallIcon(android.R.drawable.ic_media_play)
             .setContentTitle("LiveTap está disponible")
-            .setContentText("El marcador y los controles flotantes están activos.")
+            .setContentText("Controles compactos y marcador flotante activos.")
             .setContentIntent(pendingIntent)
             .setOngoing(true)
             .build()
@@ -118,37 +127,45 @@ class TapOverlayService : Service() {
     }
 
     private fun createPanel() {
-        val width = min(dp(340), max(dp(220), resources.displayMetrics.widthPixels - dp(24)))
+        val panelWidth = min(dp(116), max(dp(100), resources.displayMetrics.widthPixels - dp(16)))
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(10), dp(12), dp(12))
-            background = GradientDrawable().apply {
-                setColor(0xF01B2230.toInt())
-                cornerRadius = dp(18).toFloat()
-                setStroke(dp(1), 0xFF7560C5.toInt())
-            }
+            setPadding(dp(7), dp(7), dp(7), dp(8))
+            background = rounded(0xF018202D.toInt(), dp(16), 0xFF7256D9.toInt())
         }
 
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val title = TextView(this).apply {
-            text = "LIVETAP  ·  MOVER"
-            textSize = 13f
+        val dragHandle = TextView(this).apply {
+            text = "LT"
+            textSize = 16f
             setTextColor(Color.WHITE)
             setTypeface(null, android.graphics.Typeface.BOLD)
-            setSingleLine(true)
+            gravity = Gravity.CENTER
+            background = rounded(0xFF303A4B.toInt(), dp(10))
         }
-        header.addView(title, LinearLayout.LayoutParams(0, dp(38), 1f))
-        val close = makeButton("×", 0xFF6B3542.toInt(), dp(38), dp(36))
-        close.setOnClickListener { sendCommand("pause"); stopSelf() }
-        header.addView(close)
-        header.setOnTouchListener(object : View.OnTouchListener {
-            var downX = 0f
-            var downY = 0f
-            var originX = 0
-            var originY = 0
+        header.addView(dragHandle, LinearLayout.LayoutParams(0, dp(34), 1f))
+
+        minimizeButton = makeButton("−", 0xFF354052.toInt(), dp(30), dp(34)).apply {
+            setOnClickListener { setPanelExpanded(!panelExpanded) }
+        }
+        header.addView(minimizeButton)
+        val closeButton = makeButton("×", 0xFF773B49.toInt(), dp(30), dp(34)).apply {
+            setOnClickListener {
+                sendCommand("stop")
+                stopSelf()
+            }
+        }
+        header.addView(closeButton, LinearLayout.LayoutParams(dp(30), dp(34)).apply { leftMargin = dp(4) })
+
+        dragHandle.setOnTouchListener(object : View.OnTouchListener {
+            private var downX = 0f
+            private var downY = 0f
+            private var originX = 0
+            private var originY = 0
+
             override fun onTouch(v: View, event: MotionEvent): Boolean {
                 when (event.action) {
                     MotionEvent.ACTION_DOWN -> {
@@ -161,113 +178,138 @@ class TapOverlayService : Service() {
                     MotionEvent.ACTION_MOVE -> {
                         panelParams.x = originX + (event.rawX - downX).toInt()
                         panelParams.y = originY + (event.rawY - downY).toInt()
-                        clampPanelPosition(width)
+                        clampPanelPosition(panelWidth)
                         try { wm.updateViewLayout(root, panelParams) } catch (_: Exception) { }
                         return true
                     }
-                    MotionEvent.ACTION_UP -> return true
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> return true
                 }
                 return false
             }
         })
-        root.addView(header, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(38)))
+        root.addView(header)
 
+        expandedContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
         stateLabel = TextView(this).apply {
-            text = "ACTIVA ACCESIBILIDAD"
-            textSize = 13f
-            setTextColor(0xFFD4C9FF.toInt())
-            setPadding(0, dp(7), 0, dp(3))
+            text = "ACCESIBILIDAD OFF"
+            textSize = 10f
+            gravity = Gravity.CENTER
+            setTextColor(0xFFE8DFFF.toInt())
+            setPadding(0, dp(7), 0, dp(5))
             setSingleLine(true)
         }
-        root.addView(stateLabel)
+        expandedContent?.addView(stateLabel, fullWidth(dp(28)))
 
-        statsLabel = TextView(this).apply {
-            text = "OK 0  ·  Cancelados 0  ·  Rechazados 0"
-            textSize = 11f
-            setTextColor(0xFFBAC4D3.toInt())
-            setPadding(0, 0, 0, dp(8))
+        startButton = makeButton("INICIAR", 0xFF6950C9.toInt(), 0, dp(37)).apply {
+            setOnClickListener {
+                val command = if (prefs.getString("session_state", "STOPPED") == "PAUSED") "resume" else "start"
+                sendCommand(command)
+            }
         }
-        root.addView(statsLabel)
+        expandedContent?.addView(startButton, fullWidth(dp(37)))
 
-        val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        startPauseButton = makeButton("INICIAR", 0xFF7256D9.toInt(), 0, dp(44)).apply {
-            setOnClickListener { toggleRunState() }
+        val pause = makeButton("PAUSAR", 0xFF354052.toInt(), 0, dp(34)).apply {
+            setOnClickListener { sendCommand("pause") }
         }
-        controls.addView(startPauseButton, LinearLayout.LayoutParams(0, dp(44), 1f))
-        val stop = makeButton("DETENER", 0xFF803A49.toInt(), 0, dp(44)).apply {
+        expandedContent?.addView(pause, fullWidth(dp(34), dp(5)))
+
+        val stop = makeButton("DETENER", 0xFF803B4A.toInt(), 0, dp(34)).apply {
             setOnClickListener { sendCommand("stop") }
         }
-        controls.addView(stop, LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(8) })
-        root.addView(controls, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(44)))
+        expandedContent?.addView(stop, fullWidth(dp(34), dp(5)))
 
-        val speedRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(9), 0, 0)
+        val cpsTitle = TextView(this).apply {
+            text = "VELOCIDAD"
+            textSize = 9f
+            gravity = Gravity.CENTER
+            setTextColor(0xFFAAB6C9.toInt())
+            setPadding(0, dp(8), 0, dp(2))
         }
-        val minus = makeButton("−", 0xFF354052.toInt(), dp(44), dp(40)).apply {
-            setOnClickListener { changeCps(-1) }
-        }
-        speedRow.addView(minus)
+        expandedContent?.addView(cpsTitle, fullWidth(dp(20)))
+
         cpsLabel = TextView(this).apply {
             text = currentCps().toString() + " CPS"
-            textSize = 14f
+            textSize = 16f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
-            setSingleLine(true)
+            setTypeface(null, android.graphics.Typeface.BOLD)
         }
-        speedRow.addView(cpsLabel, LinearLayout.LayoutParams(0, dp(40), 1f))
-        val plus = makeButton("+", 0xFF354052.toInt(), dp(44), dp(40)).apply {
-            setOnClickListener { changeCps(1) }
-        }
-        speedRow.addView(plus)
-        root.addView(speedRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(49)))
+        expandedContent?.addView(cpsLabel, fullWidth(dp(26)))
 
+        val cpsControls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        cpsControls.addView(makeButton("−", 0xFF354052.toInt(), 0, dp(32)).apply {
+            setOnClickListener { changeCps(-1) }
+        }, LinearLayout.LayoutParams(0, dp(32), 1f))
+        cpsControls.addView(makeButton("+", 0xFF354052.toInt(), 0, dp(32)).apply {
+            setOnClickListener { changeCps(1) }
+        }, LinearLayout.LayoutParams(0, dp(32), 1f).apply { leftMargin = dp(4) })
+        expandedContent?.addView(cpsControls, fullWidth(dp(32), dp(3)))
+
+        statsLabel = TextView(this).apply {
+            text = "Enviados 0\nOK Android 0\nCancelados 0"
+            textSize = 9f
+            gravity = Gravity.CENTER
+            setTextColor(0xFFB9C3D2.toInt())
+            setPadding(0, dp(7), 0, dp(2))
+        }
+        expandedContent?.addView(statsLabel, fullWidth(dp(48)))
+
+        root.addView(expandedContent)
         panelView = root
         panelParams = WindowManager.LayoutParams(
-            width,
+            panelWidth,
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = prefs.getInt("panel_x", dp(12)).coerceAtLeast(0)
-            y = prefs.getInt("panel_y", dp(110)).coerceAtLeast(0)
+            x = prefs.getInt("panel_x", dp(8)).coerceIn(0, max(0, resources.displayMetrics.widthPixels - panelWidth))
+            y = prefs.getInt("panel_y", dp(130)).coerceAtLeast(0)
         }
-        clampPanelPosition(width)
+        clampPanelPosition(panelWidth)
         wm.addView(root, panelParams)
-        val initialState = if (!prefs.getBoolean("accessibility_connected", false)) {
-            "ACTIVA ACCESIBILIDAD"
-        } else {
-            when (prefs.getString("session_state", "STOPPED")) {
-                "RUNNING" -> "ESPERANDO TIKTOK"
-                "PAUSED" -> "PAUSADO"
-                else -> "DETENIDO"
-            }
-        }
-        updateState(initialState, 0, 0, 0, currentCps())
+
+        setPanelExpanded(prefs.getBoolean("panel_expanded", true))
+    }
+
+    private fun setPanelExpanded(expanded: Boolean) {
+        panelExpanded = expanded
+        expandedContent?.visibility = if (expanded) View.VISIBLE else View.GONE
+        minimizeButton?.text = if (expanded) "−" else "+"
+        prefs.edit().putBoolean("panel_expanded", expanded).apply()
+        panelView?.let { try { wm.updateViewLayout(it, panelParams) } catch (_: Exception) { } }
     }
 
     private fun createTargetMarker() {
         val marker = TextView(this).apply {
             text = "TAP"
-            textSize = 13f
+            textSize = 11f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             setTypeface(null, android.graphics.Typeface.BOLD)
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(0xE66E50D8.toInt())
+                setColor(0xD96E50D8.toInt())
                 setStroke(dp(2), Color.WHITE)
             }
             elevation = dp(8).toFloat()
+            contentDescription = "Punto de toque; arrástralo cuando el autoclicker esté pausado"
         }
+
         marker.setOnTouchListener(object : View.OnTouchListener {
-            var downX = 0f
-            var downY = 0f
-            var originX = 0
-            var originY = 0
+            private var downX = 0f
+            private var downY = 0f
+            private var originX = 0
+            private var originY = 0
+
             override fun onTouch(v: View, event: MotionEvent): Boolean {
                 when (event.action) {
                     MotionEvent.ACTION_DOWN -> {
@@ -280,32 +322,107 @@ class TapOverlayService : Service() {
                     MotionEvent.ACTION_MOVE -> {
                         markerParams.x = originX + (event.rawX - downX).toInt()
                         markerParams.y = originY + (event.rawY - downY).toInt()
-                        markerParams.x = markerParams.x.coerceIn(0, max(0, resources.displayMetrics.widthPixels - dp(60)))
-                        markerParams.y = markerParams.y.coerceIn(0, max(0, resources.displayMetrics.heightPixels - dp(60)))
-                        try { wm.updateViewLayout(marker, markerParams) } catch (_: Exception) { }
+                        clampMarkerPosition()
+                        try {
+                            wm.updateViewLayout(marker, markerParams)
+                            marker.post { persistMarkerScreenPosition(marker) }
+                        } catch (_: Exception) { }
                         return true
                     }
                     MotionEvent.ACTION_UP -> {
                         prefs.edit().putInt("marker_x", markerParams.x).putInt("marker_y", markerParams.y).apply()
+                        persistMarkerScreenPosition(marker)
                         return true
                     }
+                    MotionEvent.ACTION_CANCEL -> return true
                 }
                 return false
             }
         })
+
         markerView = marker
+        val isRunning = prefs.getString("session_state", "STOPPED") == "RUNNING"
+        markerPassThrough = isRunning
+        val markerFlags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+            if (isRunning) WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE else 0
+
         markerParams = WindowManager.LayoutParams(
-            dp(60),
-            dp(60),
+            dp(52),
+            dp(52),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            markerFlags,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = prefs.getInt("marker_x", dp(150)).coerceIn(0, max(0, resources.displayMetrics.widthPixels - dp(60)))
-            y = prefs.getInt("marker_y", dp(390)).coerceIn(0, max(0, resources.displayMetrics.heightPixels - dp(60)))
+            x = prefs.getInt("marker_x", dp(150)).coerceIn(0, max(0, resources.displayMetrics.widthPixels - dp(52)))
+            y = prefs.getInt("marker_y", dp(390)).coerceIn(0, max(0, resources.displayMetrics.heightPixels - dp(52)))
         }
         wm.addView(marker, markerParams)
+        marker.post { persistMarkerScreenPosition(marker) }
+    }
+
+    private fun persistMarkerScreenPosition(marker: View) {
+        val location = IntArray(2)
+        marker.getLocationOnScreen(location)
+        val center = TapCoordinates.center(location[0], location[1], marker.width, marker.height)
+        prefs.edit()
+            .putInt("marker_center_x", center.x)
+            .putInt("marker_center_y", center.y)
+            .apply()
+    }
+
+    private fun setMarkerPassThrough(passThrough: Boolean) {
+        if (!::markerParams.isInitialized || markerPassThrough == passThrough) return
+        markerPassThrough = passThrough
+        var flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+        if (passThrough) flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        markerParams.flags = flags
+        markerView?.let {
+            try { wm.updateViewLayout(it, markerParams) } catch (_: Exception) { }
+        }
+        markerView?.post { markerView?.let(::persistMarkerScreenPosition) }
+    }
+
+    private fun markerOverlapsPanel(): Boolean {
+        val marker = markerView ?: return false
+        val panel = panelView ?: return false
+        val markerLocation = IntArray(2)
+        val panelLocation = IntArray(2)
+        marker.getLocationOnScreen(markerLocation)
+        panel.getLocationOnScreen(panelLocation)
+        val center = TapCoordinates.center(markerLocation[0], markerLocation[1], marker.width, marker.height)
+        return TapCoordinates.contains(
+            center.x,
+            center.y,
+            panelLocation[0],
+            panelLocation[1],
+            panel.width,
+            panel.height
+        )
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (::markerParams.isInitialized) {
+            clampMarkerPosition()
+            markerView?.let {
+                try { wm.updateViewLayout(it, markerParams) } catch (_: Exception) { }
+                it.post { persistMarkerScreenPosition(it) }
+            }
+        }
+        if (::panelParams.isInitialized && panelView != null) {
+            clampPanelPosition(panelParams.width)
+            try { wm.updateViewLayout(panelView, panelParams) } catch (_: Exception) { }
+        }
+    }
+
+    private fun clampMarkerPosition() {
+        markerParams.x = markerParams.x.coerceIn(0, max(0, resources.displayMetrics.widthPixels - dp(52)))
+        markerParams.y = markerParams.y.coerceIn(0, max(0, resources.displayMetrics.heightPixels - dp(52)))
     }
 
     private fun toggleRunState() {
@@ -317,8 +434,14 @@ class TapOverlayService : Service() {
     }
 
     private fun sendCommand(command: String) {
+        if (command == "start" || command == "resume") {
+            if (markerOverlapsPanel()) {
+                stateLabel?.text = "MUEVE TAP FUERA DEL PANEL"
+                return
+            }
+        }
         if (!prefs.getBoolean("accessibility_connected", false)) {
-            stateLabel?.text = "ACTIVA LIVETAP EN ACCESIBILIDAD"
+            stateLabel?.text = "ACCESIBILIDAD OFF"
             return
         }
         sendBroadcast(
@@ -341,32 +464,39 @@ class TapOverlayService : Service() {
 
     private fun currentCps() = prefs.getInt("cps", 10).coerceIn(1, 30)
 
-    private fun updateState(state: String, completed: Int, cancelled: Int, rejected: Int, cps: Int) {
-        stateLabel?.text = state
-        statsLabel?.text = "OK $completed  ·  Cancelados $cancelled  ·  Rechazados $rejected"
+    private fun updateState(state: String, sent: Int, completed: Int, cancelled: Int, rejected: Int, cps: Int) {
+        stateLabel?.text = when (state) {
+            "ESPERANDO TIKTOK" -> "ESPERANDO"
+            "ACTIVO" -> "ACTIVO"
+            "PAUSADO" -> "PAUSADO"
+            "DETENIDO" -> "DETENIDO"
+            else -> "ACCESIBILIDAD OFF"
+        }
+        statsLabel?.text = "Enviados $sent\nOK Android $completed\nCancelados $cancelled"
         updateCps(cps)
-        startPauseButton?.text = when (state) {
-            "ACTIVO", "ESPERANDO TIKTOK" -> "PAUSAR"
+        startButton?.text = when (state) {
             "PAUSADO" -> "REANUDAR"
+            "ACTIVO", "ESPERANDO TIKTOK" -> "INICIAR"
             else -> "INICIAR"
         }
+        setMarkerPassThrough(state == "ACTIVO" || state == "ESPERANDO TIKTOK")
     }
 
     private fun makeButton(label: String, color: Int, width: Int, height: Int) = TextView(this).apply {
         text = label
         gravity = Gravity.CENTER
-        textSize = 12f
+        textSize = 10f
         setTextColor(Color.WHITE)
         setTypeface(null, android.graphics.Typeface.BOLD)
         isClickable = true
         isFocusable = true
         minWidth = width
-        background = GradientDrawable().apply {
-            setColor(color)
-            cornerRadius = dp(11).toFloat()
-        }
+        background = rounded(color, dp(9))
         layoutParams = LinearLayout.LayoutParams(width, height)
     }
+
+    private fun fullWidth(height: Int, topMargin: Int = 0) =
+        LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, height).apply { this.topMargin = topMargin }
 
     private fun clampPanelPosition(width: Int) {
         panelParams.x = panelParams.x.coerceIn(0, max(0, resources.displayMetrics.widthPixels - width))
@@ -374,9 +504,16 @@ class TapOverlayService : Service() {
         prefs.edit().putInt("panel_x", panelParams.x).putInt("panel_y", panelParams.y).apply()
     }
 
+    private fun rounded(fill: Int, radius: Int, stroke: Int = fill) = GradientDrawable().apply {
+        setColor(fill)
+        cornerRadius = radius.toFloat()
+        setStroke(dp(1), stroke)
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
 
     override fun onDestroy() {
+        sendCommand("stop")
         if (receiverRegistered) {
             try { unregisterReceiver(stateReceiver) } catch (_: Exception) { }
             receiverRegistered = false

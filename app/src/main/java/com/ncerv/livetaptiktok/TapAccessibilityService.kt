@@ -26,10 +26,14 @@ class TapAccessibilityService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     private val prefs by lazy { getSharedPreferences("livetap", MODE_PRIVATE) }
     private val timingEngine = RustTimingEngine()
+
     private var sessionState = "STOPPED"
     private var tiktokForeground = false
     private var gestureInFlight = false
     private var nextTapDue = 0L
+
+    // These represent separate Android-side facts, not TikTok likes.
+    private var sentCount = 0
     private var completedCount = 0
     private var cancelledCount = 0
     private var rejectedCount = 0
@@ -74,11 +78,7 @@ class TapAccessibilityService : AccessibilityService() {
     private fun handleCommand(command: String) {
         when (command) {
             "start" -> {
-                if (sessionState == "STOPPED") {
-                    completedCount = 0
-                    cancelledCount = 0
-                    rejectedCount = 0
-                }
+                if (sessionState == "STOPPED") resetCounters()
                 sessionState = "RUNNING"
                 nextTapDue = SystemClock.uptimeMillis()
                 prefs.edit().putString("session_state", sessionState).apply()
@@ -108,8 +108,19 @@ class TapAccessibilityService : AccessibilityService() {
         publishState()
     }
 
+    private fun resetCounters() {
+        sentCount = 0
+        completedCount = 0
+        cancelledCount = 0
+        rejectedCount = 0
+    }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event == null || event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        if (event == null) return
+        if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            event.eventType != AccessibilityEvent.TYPE_WINDOWS_CHANGED
+        ) return
+
         val observedPackage = event.packageName?.toString() ?: return
         val isTikTok = observedPackage == TIKTOK_PACKAGE || observedPackage == TIKTOK_ALT_PACKAGE
         if (isTikTok != tiktokForeground) {
@@ -144,18 +155,22 @@ class TapAccessibilityService : AccessibilityService() {
         nextTapDue += interval
         if (nextTapDue < now) nextTapDue = now + interval
 
-        // Tap at the center of the user-positioned 60 dp target marker.
         val density = resources.displayMetrics.density
-        val x = prefs.getInt("marker_x", (150 * density).toInt()) + (30 * density).toInt()
-        val y = prefs.getInt("marker_y", (390 * density).toInt()) + (30 * density).toInt()
+        val fallbackX = prefs.getInt("marker_x", (150 * density).toInt()) + (26 * density).toInt()
+        val fallbackY = prefs.getInt("marker_y", (390 * density).toInt()) + (26 * density).toInt()
+        val maxX = (resources.displayMetrics.widthPixels - 1).coerceAtLeast(0)
+        val maxY = (resources.displayMetrics.heightPixels - 1).coerceAtLeast(0)
+        val x = prefs.getInt("marker_center_x", fallbackX).coerceIn(0, maxX)
+        val y = prefs.getInt("marker_center_y", fallbackY).coerceIn(0, maxY)
+
         val path = Path().apply { moveTo(x.toFloat(), y.toFloat()) }
-        val duration = (interval / 3).coerceIn(6, 22).toLong()
+        val duration = (interval / 3).coerceIn(8, 22).toLong()
         val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0, duration))
             .build()
 
         gestureInFlight = true
-        val accepted = dispatchGesture(gesture, object : GestureResultCallback() {
+        val acceptedByAndroid = dispatchGesture(gesture, object : GestureResultCallback() {
             override fun onCompleted(gestureDescription: GestureDescription?) {
                 gestureInFlight = false
                 completedCount++
@@ -171,7 +186,10 @@ class TapAccessibilityService : AccessibilityService() {
             }
         }, handler)
 
-        if (!accepted) {
+        if (acceptedByAndroid) {
+            sentCount++
+            publishState()
+        } else {
             gestureInFlight = false
             rejectedCount++
             publishState()
@@ -190,6 +208,7 @@ class TapAccessibilityService : AccessibilityService() {
             Intent(ACTION_STATE)
                 .setPackage(packageName)
                 .putExtra("state", visibleState)
+                .putExtra("sent", sentCount)
                 .putExtra("completed", completedCount)
                 .putExtra("cancelled", cancelledCount)
                 .putExtra("rejected", rejectedCount)

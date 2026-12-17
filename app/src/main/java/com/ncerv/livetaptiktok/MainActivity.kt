@@ -31,10 +31,11 @@ class MainActivity : Activity() {
     private val stateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             statusView.text = intent?.getStringExtra("state") ?: "DETENIDO"
+            val sent = intent?.getIntExtra("sent", 0) ?: 0
             val done = intent?.getIntExtra("completed", 0) ?: 0
             val cancelled = intent?.getIntExtra("cancelled", 0) ?: 0
             val rejected = intent?.getIntExtra("rejected", 0) ?: 0
-            statsView.text = "Completados por Android: $done   ·   Cancelados: $cancelled   ·   Rechazados: $rejected"
+            statsView.text = "Enviados: $sent · Completados por Android: $done · Cancelados: $cancelled · Rechazados: $rejected"
         }
     }
 
@@ -111,7 +112,7 @@ class MainActivity : Activity() {
         }
         statusCard.addView(statusView)
         statsView = TextView(this).apply {
-            text = "Completados por Android: 0   ·   Cancelados: 0   ·   Rechazados: 0"
+            text = "Enviados: 0 · Completados Android: 0 · Cancelados: 0 · Rechazados: 0"
             textSize = 12f
             setTextColor(0xFFABB6C8.toInt())
         }
