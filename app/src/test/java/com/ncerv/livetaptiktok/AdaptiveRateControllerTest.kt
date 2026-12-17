@@ -27,6 +27,22 @@ class AdaptiveRateControllerTest {
     }
 
     @Test
+    fun toleratesOneIsolatedFailureInALargeStableWindow() {
+        val metrics = GesturePerformanceMetrics()
+        metrics.reset(0L)
+        val controller = AdaptiveRateController(20, 20, 0L, metrics.snapshot(0L))
+
+        repeat(100) { i ->
+            metrics.recordAttempt()
+            metrics.recordAccepted()
+            if (i == 0) metrics.recordCancelled()
+            else metrics.recordCompleted(20L, 1_000L + i * 40L)
+        }
+
+        assertEquals(20, controller.evaluate(5_000L, metrics.snapshot(5_000L)))
+    }
+
+    @Test
     fun reducesSpeedAfterCancellationAndNeverExceedsCeiling() {
         val metrics = GesturePerformanceMetrics()
         metrics.reset(0L)
