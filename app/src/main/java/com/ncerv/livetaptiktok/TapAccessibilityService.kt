@@ -47,6 +47,15 @@ class TapAccessibilityService : AccessibilityService() {
             refreshForegroundState()
         }
     }
+    private val statsRefreshTask = object : Runnable {
+        override fun run() {
+            if (sessionState == "RUNNING" && accessibilityReady) {
+                evaluateAdaptiveRate()
+                publishState()
+                handler.postDelayed(this, 1_000L)
+            }
+        }
+    }
 
     private val commandReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -110,7 +119,11 @@ class TapAccessibilityService : AccessibilityService() {
         }
         publishState()
         requestForegroundRefresh(0L)
-        if (sessionState == "RUNNING") scheduleForegroundRetry()
+        if (sessionState == "RUNNING") {
+            scheduleForegroundRetry()
+            handler.removeCallbacks(statsRefreshTask)
+            handler.postDelayed(statsRefreshTask, 1_000L)
+        }
     }
 
     private fun handleCommand(command: String) {
@@ -127,6 +140,8 @@ class TapAccessibilityService : AccessibilityService() {
                 handler.removeCallbacks(tapTask)
                 requestForegroundRefresh(0L)
                 scheduleForegroundRetry()
+                handler.removeCallbacks(statsRefreshTask)
+                handler.postDelayed(statsRefreshTask, 1_000L)
             }
             "pause" -> {
                 sessionState = "PAUSED"
@@ -134,6 +149,7 @@ class TapAccessibilityService : AccessibilityService() {
                 handler.removeCallbacks(tapTask)
                 handler.removeCallbacks(foregroundRetryTask)
                 handler.removeCallbacks(foregroundRefreshTask)
+                handler.removeCallbacks(statsRefreshTask)
                 nextTapDue = 0L
             }
             "resume" -> {
@@ -144,6 +160,8 @@ class TapAccessibilityService : AccessibilityService() {
                 handler.removeCallbacks(tapTask)
                 requestForegroundRefresh(0L)
                 scheduleForegroundRetry()
+                handler.removeCallbacks(statsRefreshTask)
+                handler.postDelayed(statsRefreshTask, 1_000L)
             }
             "stop" -> {
                 sessionState = "STOPPED"
@@ -152,6 +170,7 @@ class TapAccessibilityService : AccessibilityService() {
                 handler.removeCallbacks(tapTask)
                 handler.removeCallbacks(foregroundRetryTask)
                 handler.removeCallbacks(foregroundRefreshTask)
+                handler.removeCallbacks(statsRefreshTask)
                 nextTapDue = 0L
             }
             "refresh" -> requestForegroundRefresh(0L)
@@ -395,6 +414,7 @@ class TapAccessibilityService : AccessibilityService() {
         handler.removeCallbacks(tapTask)
         handler.removeCallbacks(foregroundRefreshTask)
         handler.removeCallbacks(foregroundRetryTask)
+        handler.removeCallbacks(statsRefreshTask)
         prefs.edit().putBoolean("accessibility_connected", false).apply()
         publishState()
     }
@@ -427,6 +447,7 @@ class TapAccessibilityService : AccessibilityService() {
         handler.removeCallbacks(tapTask)
         handler.removeCallbacks(foregroundRefreshTask)
         handler.removeCallbacks(foregroundRetryTask)
+        handler.removeCallbacks(statsRefreshTask)
         if (receiverRegistered) {
             try { unregisterReceiver(commandReceiver) } catch (_: Exception) { }
             receiverRegistered = false
