@@ -75,8 +75,8 @@ class GesturePerformanceMetrics(
         prune(nowMs)
         val elapsedMs = (nowMs - sessionStartedAtMs).coerceAtLeast(1L)
         val measurementMs = min(rollingWindowMs, elapsedMs).coerceAtLeast(1L)
-        val completionPercent = if (accepted == 0) 0f
-            else completed * 100f / accepted
+        val completionPercent = if (attempts == 0) 0f
+            else completed * 100f / attempts
         val effectiveCps = recentCompletions.size * 1_000f / measurementMs
         val averageMs = if (completed == 0) 0L else totalGestureMs / completed
         return Snapshot(
