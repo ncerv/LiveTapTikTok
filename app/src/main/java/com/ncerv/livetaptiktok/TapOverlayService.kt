@@ -358,6 +358,9 @@ class TapOverlayService : Service() {
             gravity = Gravity.TOP or Gravity.START
             x = prefs.getInt("marker_x", dp(150)).coerceIn(0, max(0, resources.displayMetrics.widthPixels - dp(52)))
             y = prefs.getInt("marker_y", dp(390)).coerceIn(0, max(0, resources.displayMetrics.heightPixels - dp(52)))
+            // Android 12+ limits touch pass-through through obscuring overlays; keep the
+            // non-touchable active target below the platform's default 0.8 opacity threshold.
+            alpha = 0.72f
         }
         wm.addView(marker, markerParams)
         marker.post { persistMarkerScreenPosition(marker) }
