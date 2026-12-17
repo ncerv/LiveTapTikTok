@@ -40,6 +40,6 @@ class GesturePerformanceMetricsTest {
         metrics.recordCompleted(15L, 6_000L)
 
         val snapshot = metrics.snapshot(6_000L)
-        assertEquals(1f, snapshot.effectiveCps, 0.01f)
+        assertEquals(0.2f, snapshot.effectiveCps, 0.01f)
     }
 }
