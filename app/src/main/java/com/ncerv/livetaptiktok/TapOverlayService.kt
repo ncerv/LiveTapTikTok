@@ -42,6 +42,7 @@ class TapOverlayService : Service() {
     private var receiverRegistered = false
     private var panelExpanded = true
     private var markerPassThrough = false
+    private var lastActiveCps = 0
 
     private val stateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -49,12 +50,18 @@ class TapOverlayService : Service() {
                 TapAccessibilityService.ACTION_STATE -> {
                     val state = intent.getStringExtra("state") ?: "DETENIDO"
                     updateState(
-                        state,
-                        intent.getIntExtra("sent", 0),
-                        intent.getIntExtra("completed", 0),
-                        intent.getIntExtra("cancelled", 0),
-                        intent.getIntExtra("rejected", 0),
-                        intent.getIntExtra("cps", currentCps())
+                        state = state,
+                        attempted = intent.getIntExtra("attempted", 0),
+                        accepted = intent.getIntExtra("accepted", intent.getIntExtra("sent", 0)),
+                        completed = intent.getIntExtra("completed", 0),
+                        cancelled = intent.getIntExtra("cancelled", 0),
+                        rejected = intent.getIntExtra("rejected", 0),
+                        cps = intent.getIntExtra("cps", currentCps()),
+                        activeCps = intent.getIntExtra("active_cps", currentCps()),
+                        effectiveCps = intent.getFloatExtra("effective_cps", 0f),
+                        averageMs = intent.getLongExtra("average_gesture_ms", 0L),
+                        completionPercent = intent.getFloatExtra("completion_percent", 0f),
+                        adaptive = intent.getBooleanExtra("adaptive_enabled", false)
                     )
                 }
                 TapAccessibilityService.ACTION_CONFIG -> {
@@ -257,7 +264,7 @@ class TapOverlayService : Service() {
             setTextColor(0xFFB9C3D2.toInt())
             setPadding(0, dp(7), 0, dp(2))
         }
-        expandedContent?.addView(statsLabel, fullWidth(dp(48)))
+        expandedContent?.addView(statsLabel, fullWidth(dp(66)))
 
         root.addView(expandedContent)
         panelView = root
@@ -466,17 +473,40 @@ class TapOverlayService : Service() {
     private fun changeCps(amount: Int) {
         val cps = (currentCps() + amount).coerceIn(1, 30)
         prefs.edit().putInt("cps", cps).apply()
-        sendBroadcast(Intent(TapAccessibilityService.ACTION_CONFIG).setPackage(packageName).putExtra("cps", cps))
+        sendBroadcast(
+            Intent(TapAccessibilityService.ACTION_CONFIG)
+                .setPackage(packageName)
+                .putExtra("cps", cps)
+                .putExtra("adaptive", prefs.getBoolean("adaptive_enabled", false))
+        )
         updateCps(cps)
     }
 
-    private fun updateCps(cps: Int) {
-        cpsLabel?.text = cps.toString() + " CPS"
+    private fun updateCps(cps: Int, activeCps: Int = lastActiveCps.takeIf { it > 0 } ?: cps) {
+        lastActiveCps = activeCps.coerceIn(1, 30)
+        cpsLabel?.text = if (prefs.getBoolean("adaptive_enabled", false)) {
+            "AUTO $lastActiveCps/$cps"
+        } else {
+            "$cps CPS"
+        }
     }
 
     private fun currentCps() = prefs.getInt("cps", 10).coerceIn(1, 30)
 
-    private fun updateState(state: String, sent: Int, completed: Int, cancelled: Int, rejected: Int, cps: Int) {
+    private fun updateState(
+        state: String,
+        attempted: Int,
+        accepted: Int,
+        completed: Int,
+        cancelled: Int,
+        rejected: Int,
+        cps: Int,
+        activeCps: Int,
+        effectiveCps: Float,
+        averageMs: Long,
+        completionPercent: Float,
+        adaptive: Boolean
+    ) {
         stateLabel?.text = when (state) {
             "ESPERANDO TIKTOK" -> "ESPERANDO"
             "ACTIVO" -> "ACTIVO"
@@ -484,8 +514,18 @@ class TapOverlayService : Service() {
             "DETENIDO" -> "DETENIDO"
             else -> "ACCESIBILIDAD OFF"
         }
-        statsLabel?.text = "Enviados $sent\nOK Android $completed\nCancelados $cancelled"
-        updateCps(cps)
+        statsLabel?.text = String.format(
+            java.util.Locale.US,
+            "Intentos %d\nAceptados %d · OK %d\nCancel %d · Rech %d\nReal %.2f CPS\nMedia %d ms · %.1f%%",
+            attempted, accepted, completed, cancelled, rejected,
+            effectiveCps, averageMs, completionPercent
+        )
+        if (adaptive) {
+            cpsLabel?.text = "AUTO $activeCps/$cps"
+            lastActiveCps = activeCps
+        } else {
+            updateCps(cps, activeCps)
+        }
         startButton?.text = when (state) {
             "PAUSADO" -> "REANUDAR"
             "ACTIVO", "ESPERANDO TIKTOK" -> "INICIAR"
