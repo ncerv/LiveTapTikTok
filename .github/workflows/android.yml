@@ -11,32 +11,74 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
+      - name: Set up Java
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Android SDK
+      - name: Set up Android SDK and NDK
         uses: android-actions/setup-android@v4
         with:
-          packages: 'platform-tools'
+          packages: 'platform-tools ndk;27.2.12479018'
 
       - name: Install Android platform and build tools
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v1
+
+      - name: Add Android Rust targets
+        run: rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
+
+      - name: Run Rust unit tests
+        run: cargo test
+        working-directory: rust
+
+      - name: Build native Rust timing library
+        run: cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -o ../app/src/main/jniLibs build --release
+        working-directory: rust
 
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Build debug APK
-        run: gradle --no-daemon assembleDebug
+      - name: Run Kotlin unit tests and build APK
+        run: gradle --no-daemon testDebugUnitTest assembleDebug
 
-      - name: Upload APK
+      - name: Verify package and APK output
+        run: |
+          test -s app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging app/build/outputs/apk/debug/app-debug.apk | grep "package: name='com.ncerv.livetaptiktok' versionCode='2'"
+
+      - name: Smoke test installation and overlay on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect
+          script: |
+            adb install -r app/build/outputs/apk/debug/app-debug.apk
+            adb shell appops set com.ncerv.livetaptiktok SYSTEM_ALERT_WINDOW allow
+            adb shell am start -n com.ncerv.livetaptiktok/.MainActivity
+            adb shell am start-foreground-service -n com.ncerv.livetaptiktok/.TapOverlayService
+            sleep 3
+            adb shell dumpsys window windows | grep -F "com.ncerv.livetaptiktok"
+            adb shell settings put secure enabled_accessibility_services com.ncerv.livetaptiktok/com.ncerv.livetaptiktok.TapAccessibilityService
+            adb shell settings put secure accessibility_enabled 1
+            sleep 2
+            adb shell dumpsys accessibility | grep -F "TapAccessibilityService"
+
+      - name: Upload verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: LiveTapTikTok-debug
+          name: LiveTapTikTok-v1.1.0-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30

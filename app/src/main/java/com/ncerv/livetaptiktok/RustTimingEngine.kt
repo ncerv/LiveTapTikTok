@@ -1,8 +1,8 @@
 package com.ncerv.livetaptiktok
 
 /**
- * Small native timing helper. The Android accessibility service owns gesture dispatch;
- * Rust clamps and normalizes the requested interval at the native boundary.
+ * Rust calculates the requested period from CPS.
+ * Android AccessibilityService remains responsible for sending the real gestures.
  */
 class RustTimingEngine {
     private val nativeAvailable: Boolean = try {
@@ -12,18 +12,17 @@ class RustTimingEngine {
         false
     }
 
-    private external fun normalizeIntervalNative(value: Int): Int
+    private external fun intervalForCpsNative(cps: Int): Int
 
-    fun normalizeInterval(value: Int): Int {
-        val safeValue = value.coerceIn(30, 2000)
-        return if (nativeAvailable) {
+    fun intervalForCps(value: Int): Int {
+        val safeCps = value.coerceIn(1, 30)
+        if (nativeAvailable) {
             try {
-                normalizeIntervalNative(safeValue).coerceIn(30, 2000)
+                return intervalForCpsNative(safeCps).coerceIn(33, 1000)
             } catch (_: UnsatisfiedLinkError) {
-                safeValue
+                // Kotlin fallback keeps the app operational if a native ABI is unavailable.
             }
-        } else {
-            safeValue
         }
+        return (1000 / safeCps).coerceIn(33, 1000)
     }
 }

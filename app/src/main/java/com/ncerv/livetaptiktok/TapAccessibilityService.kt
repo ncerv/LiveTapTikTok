@@ -7,66 +7,211 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Path
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
+import kotlin.math.max
 
 class TapAccessibilityService : AccessibilityService() {
     companion object {
-        const val ACTION_TOGGLE = "com.ncerv.livetaptiktok.TOGGLE"
+        const val ACTION_CONTROL = "com.ncerv.livetaptiktok.CONTROL"
+        const val ACTION_CONFIG = "com.ncerv.livetaptiktok.CONFIG"
+        const val ACTION_STATE = "com.ncerv.livetaptiktok.STATE"
         private const val TIKTOK_PACKAGE = "com.zhiliaoapp.musically"
+        private const val TIKTOK_ALT_PACKAGE = "com.ss.android.ugc.trill"
     }
+
     private val handler = Handler(Looper.getMainLooper())
     private val prefs by lazy { getSharedPreferences("livetap", MODE_PRIVATE) }
-    private var running = false
+    private val timingEngine = RustTimingEngine()
+    private var sessionState = "STOPPED"
     private var tiktokForeground = false
-    private val engine = RustTimingEngine()
-    private val toggleReceiver = object : BroadcastReceiver() {
+    private var gestureInFlight = false
+    private var nextTapDue = 0L
+    private var completedCount = 0
+    private var cancelledCount = 0
+    private var rejectedCount = 0
+    private var receiverRegistered = false
+
+    private val tapTask = Runnable { dispatchNextTap() }
+
+    private val commandReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            running = intent?.getBooleanExtra("running", false) == true
-            if (running) scheduleTap() else handler.removeCallbacks(tapTask)
-        }
-    }
-    private val tapTask = object : Runnable {
-        override fun run() {
-            if (!running || !tiktokForeground) return
-            val x = prefs.getInt("x", 180) + 37
-            val y = prefs.getInt("y", 420) + 37
-            val path = Path().apply { moveTo(x.toFloat(), y.toFloat()) }
-            val gesture = GestureDescription.Builder()
-                .addStroke(GestureDescription.StrokeDescription(path, 0, 35))
-                .build()
-            dispatchGesture(gesture, null, null)
-            val interval = engine.normalizeInterval(prefs.getInt("interval", 60))
-            handler.postDelayed(this, interval.toLong())
+            when (intent?.action) {
+                ACTION_CONTROL -> handleCommand(intent.getStringExtra("command") ?: return)
+                ACTION_CONFIG -> {
+                    val cps = intent.getIntExtra("cps", prefs.getInt("cps", 10)).coerceIn(1, 30)
+                    prefs.edit().putInt("cps", cps).apply()
+                    nextTapDue = SystemClock.uptimeMillis()
+                    handler.removeCallbacks(tapTask)
+                    scheduleNextTap()
+                    publishState()
+                }
+            }
         }
     }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
-        registerReceiver(toggleReceiver, IntentFilter(ACTION_TOGGLE), RECEIVER_NOT_EXPORTED)
-        running = prefs.getBoolean("running", false)
+        val filter = IntentFilter().apply {
+            addAction(ACTION_CONTROL)
+            addAction(ACTION_CONFIG)
+        }
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(commandReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("UnspecifiedRegisterReceiverFlag")
+            registerReceiver(commandReceiver, filter)
+        }
+        receiverRegistered = true
+        prefs.edit().putBoolean("accessibility_connected", true).apply()
+        sessionState = prefs.getString("session_state", "STOPPED") ?: "STOPPED"
+        publishState()
+    }
+
+    private fun handleCommand(command: String) {
+        when (command) {
+            "start" -> {
+                if (sessionState == "STOPPED") {
+                    completedCount = 0
+                    cancelledCount = 0
+                    rejectedCount = 0
+                }
+                sessionState = "RUNNING"
+                nextTapDue = SystemClock.uptimeMillis()
+                prefs.edit().putString("session_state", sessionState).apply()
+                handler.removeCallbacks(tapTask)
+                scheduleNextTap()
+            }
+            "pause" -> {
+                sessionState = "PAUSED"
+                prefs.edit().putString("session_state", sessionState).apply()
+                handler.removeCallbacks(tapTask)
+                nextTapDue = 0L
+            }
+            "resume" -> {
+                sessionState = "RUNNING"
+                prefs.edit().putString("session_state", sessionState).apply()
+                nextTapDue = SystemClock.uptimeMillis()
+                handler.removeCallbacks(tapTask)
+                scheduleNextTap()
+            }
+            "stop" -> {
+                sessionState = "STOPPED"
+                prefs.edit().putString("session_state", sessionState).apply()
+                handler.removeCallbacks(tapTask)
+                nextTapDue = 0L
+            }
+        }
+        publishState()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        val pkg = event?.packageName?.toString() ?: return
-        val nowTikTok = pkg == TIKTOK_PACKAGE || pkg == "com.ss.android.ugc.trill"
-        if (nowTikTok != tiktokForeground) {
-            tiktokForeground = nowTikTok
-            if (nowTikTok) {
-                if (running) scheduleTap()
-            } else handler.removeCallbacks(tapTask)
+        if (event == null || event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        val observedPackage = event.packageName?.toString() ?: return
+        val isTikTok = observedPackage == TIKTOK_PACKAGE || observedPackage == TIKTOK_ALT_PACKAGE
+        if (isTikTok != tiktokForeground) {
+            tiktokForeground = isTikTok
+            handler.removeCallbacks(tapTask)
+            nextTapDue = SystemClock.uptimeMillis()
+            if (tiktokForeground && sessionState == "RUNNING") scheduleNextTap()
+            publishState()
         }
     }
 
-    private fun scheduleTap() {
+    private fun scheduleNextTap() {
+        if (sessionState != "RUNNING" || !tiktokForeground || gestureInFlight) return
+        val interval = timingEngine.intervalForCps(prefs.getInt("cps", 10))
+        val now = SystemClock.uptimeMillis()
+        if (nextTapDue == 0L || nextTapDue < now) nextTapDue = now
         handler.removeCallbacks(tapTask)
-        if (running && tiktokForeground) handler.post(tapTask)
+        handler.postDelayed(tapTask, max(0L, nextTapDue - now))
     }
-    override fun onInterrupt() { running = false; handler.removeCallbacks(tapTask) }
+
+    private fun dispatchNextTap() {
+        if (sessionState != "RUNNING" || !tiktokForeground || gestureInFlight) return
+
+        val cps = prefs.getInt("cps", 10).coerceIn(1, 30)
+        val interval = timingEngine.intervalForCps(cps)
+        val now = SystemClock.uptimeMillis()
+        if (nextTapDue == 0L) nextTapDue = now
+        if (now < nextTapDue) {
+            handler.postDelayed(tapTask, nextTapDue - now)
+            return
+        }
+        nextTapDue += interval
+        if (nextTapDue < now) nextTapDue = now + interval
+
+        // Tap at the center of the user-positioned 60 dp target marker.
+        val density = resources.displayMetrics.density
+        val x = prefs.getInt("marker_x", (150 * density).toInt()) + (30 * density).toInt()
+        val y = prefs.getInt("marker_y", (390 * density).toInt()) + (30 * density).toInt()
+        val path = Path().apply { moveTo(x.toFloat(), y.toFloat()) }
+        val duration = (interval / 3).coerceIn(6, 22).toLong()
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, duration))
+            .build()
+
+        gestureInFlight = true
+        val accepted = dispatchGesture(gesture, object : GestureResultCallback() {
+            override fun onCompleted(gestureDescription: GestureDescription?) {
+                gestureInFlight = false
+                completedCount++
+                publishState()
+                scheduleNextTap()
+            }
+
+            override fun onCancelled(gestureDescription: GestureDescription?) {
+                gestureInFlight = false
+                cancelledCount++
+                publishState()
+                scheduleNextTap()
+            }
+        }, handler)
+
+        if (!accepted) {
+            gestureInFlight = false
+            rejectedCount++
+            publishState()
+            scheduleNextTap()
+        }
+    }
+
+    private fun publishState() {
+        val visibleState = when {
+            sessionState == "RUNNING" && tiktokForeground -> "ACTIVO"
+            sessionState == "RUNNING" -> "ESPERANDO TIKTOK"
+            sessionState == "PAUSED" -> "PAUSADO"
+            else -> "DETENIDO"
+        }
+        sendBroadcast(
+            Intent(ACTION_STATE)
+                .setPackage(packageName)
+                .putExtra("state", visibleState)
+                .putExtra("completed", completedCount)
+                .putExtra("cancelled", cancelledCount)
+                .putExtra("rejected", rejectedCount)
+                .putExtra("cps", prefs.getInt("cps", 10).coerceIn(1, 30))
+        )
+    }
+
+    override fun onInterrupt() {
+        handler.removeCallbacks(tapTask)
+        gestureInFlight = false
+        sessionState = "PAUSED"
+        prefs.edit().putString("session_state", sessionState).apply()
+        publishState()
+    }
+
     override fun onDestroy() {
         handler.removeCallbacks(tapTask)
-        try { unregisterReceiver(toggleReceiver) } catch (_: Exception) {}
+        gestureInFlight = false
+        if (receiverRegistered) {
+            try { unregisterReceiver(commandReceiver) } catch (_: Exception) { }
+        }
+        prefs.edit().putBoolean("accessibility_connected", false).apply()
         super.onDestroy()
     }
 }
