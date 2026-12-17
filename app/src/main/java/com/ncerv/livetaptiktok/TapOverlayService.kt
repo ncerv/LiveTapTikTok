@@ -437,6 +437,10 @@ class TapOverlayService : Service() {
     }
 
     private fun sendCommand(command: String) {
+        when (command) {
+            "start", "resume" -> setMarkerPassThrough(true)
+            "pause", "stop" -> setMarkerPassThrough(false)
+        }
         if (command == "start" || command == "resume") {
             if (markerOverlapsPanel()) {
                 stateLabel?.text = "MUEVE TAP FUERA DEL PANEL"

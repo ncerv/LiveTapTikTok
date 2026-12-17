@@ -80,7 +80,8 @@ class TapAccessibilityService : AccessibilityService() {
             "start" -> {
                 if (sessionState == "STOPPED") resetCounters()
                 sessionState = "RUNNING"
-                nextTapDue = SystemClock.uptimeMillis()
+                // Give the overlay time to switch the target window to touch-through mode.
+                nextTapDue = SystemClock.uptimeMillis() + 120L
                 prefs.edit().putString("session_state", sessionState).apply()
                 handler.removeCallbacks(tapTask)
                 scheduleNextTap()
