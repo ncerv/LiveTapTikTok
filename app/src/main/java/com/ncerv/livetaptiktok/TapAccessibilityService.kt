@@ -42,13 +42,10 @@ class TapAccessibilityService : AccessibilityService() {
 
     private val tapTask = Runnable { dispatchNextTap() }
     private val foregroundRefreshTask = Runnable { refreshForegroundState() }
-    private val foregroundRetryTask = object : Runnable {
-        override fun run() {
-            if (sessionState != "RUNNING" || !accessibilityReady || tiktokForeground) return
+    private val foregroundRetryTask = Runnable {
+        if (sessionState == "RUNNING" && accessibilityReady && !tiktokForeground) {
+            // refreshForegroundState() schedules exactly one next retry if still waiting.
             refreshForegroundState()
-            if (sessionState == "RUNNING" && accessibilityReady && !tiktokForeground) {
-                handler.postDelayed(this, FOREGROUND_RETRY_MS)
-            }
         }
     }
 
@@ -228,7 +225,6 @@ class TapAccessibilityService : AccessibilityService() {
         } else {
             handler.removeCallbacks(tapTask)
             nextTapDue = 0L
-            if (sessionState == "RUNNING" && accessibilityReady) scheduleForegroundRetry()
         }
 
         if (changed) publishState()
