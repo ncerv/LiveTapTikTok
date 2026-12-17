@@ -341,7 +341,8 @@ class TapOverlayService : Service() {
         })
 
         markerView = marker
-        val isRunning = prefs.getString("session_state", "STOPPED") == "RUNNING"
+        val isRunning = prefs.getString("session_state", "STOPPED") == "RUNNING" &&
+            prefs.getBoolean("accessibility_connected", false)
         markerPassThrough = isRunning
         val markerFlags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
@@ -437,20 +438,24 @@ class TapOverlayService : Service() {
     }
 
     private fun sendCommand(command: String) {
-        when (command) {
-            "start", "resume" -> setMarkerPassThrough(true)
-            "pause", "stop" -> setMarkerPassThrough(false)
-        }
         if (command == "start" || command == "resume") {
+            if (!prefs.getBoolean("accessibility_connected", false)) {
+                setMarkerPassThrough(false)
+                stateLabel?.text = "ACCESIBILIDAD OFF"
+                return
+            }
             if (markerOverlapsPanel()) {
+                setMarkerPassThrough(false)
                 stateLabel?.text = "MUEVE TAP FUERA DEL PANEL"
                 return
             }
+            // Change the overlay to touch-through before AccessibilityService schedules
+            // its first synthetic gesture.
+            setMarkerPassThrough(true)
+        } else if (command == "pause" || command == "stop") {
+            setMarkerPassThrough(false)
         }
-        if (!prefs.getBoolean("accessibility_connected", false)) {
-            stateLabel?.text = "ACCESIBILIDAD OFF"
-            return
-        }
+
         sendBroadcast(
             Intent(TapAccessibilityService.ACTION_CONTROL)
                 .setPackage(packageName)
