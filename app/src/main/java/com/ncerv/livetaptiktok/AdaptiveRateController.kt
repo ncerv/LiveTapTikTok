@@ -1,5 +1,7 @@
 package com.ncerv.livetaptiktok
 
+import kotlin.math.ceil
+
 /**
  * Conservative adaptive CPS controller.
  *
@@ -41,7 +43,7 @@ class AdaptiveRateController(
         val outcomeCount = completedDelta + cancelledDelta + rejectedDelta
         val durationDelta = (snapshot.totalGestureMs - baselineSnapshot.totalGestureMs).coerceAtLeast(0L)
         val avgWindowMs = if (completedDelta == 0) 0L else durationDelta / completedDelta
-        val requestedPeriodMs = (1_000.0 / currentCps).toLong().coerceAtLeast(1L)
+        val requestedPeriodMs = ceil(1_000.0 / currentCps).toLong().coerceAtLeast(1L)
 
         if (attemptsDelta >= 3 && outcomeCount >= 3) {
             val hasFailures = cancelledDelta > 0 || rejectedDelta > 0
