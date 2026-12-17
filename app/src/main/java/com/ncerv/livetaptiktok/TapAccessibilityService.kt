@@ -34,10 +34,9 @@ class TapAccessibilityService : AccessibilityService() {
     private var nextTapDue = 0L
 
     // Android dispatch metrics only; these are not TikTok like confirmations.
-    private var sentCount = 0
-    private var completedCount = 0
-    private var cancelledCount = 0
-    private var rejectedCount = 0
+    private val performanceMetrics = GesturePerformanceMetrics()
+    private var adaptiveEnabled = false
+    private var adaptiveController: AdaptiveRateController? = null
     private var receiverRegistered = false
 
     private val tapTask = Runnable { dispatchNextTap() }
@@ -55,7 +54,23 @@ class TapAccessibilityService : AccessibilityService() {
                 ACTION_CONTROL -> handleCommand(intent.getStringExtra("command") ?: return)
                 ACTION_CONFIG -> {
                     val cps = intent.getIntExtra("cps", prefs.getInt("cps", 10)).coerceIn(1, 30)
-                    prefs.edit().putInt("cps", cps).apply()
+                    val edit = prefs.edit().putInt("cps", cps)
+                    if (intent.hasExtra("adaptive")) {
+                        adaptiveEnabled = intent.getBooleanExtra("adaptive", false)
+                        edit.putBoolean("adaptive_enabled", adaptiveEnabled)
+                    }
+                    edit.apply()
+
+                    if (adaptiveEnabled) {
+                        if (adaptiveController == null && sessionState == "RUNNING") {
+                            initializeAdaptiveController()
+                        } else {
+                            adaptiveController?.setCeiling(cps)
+                        }
+                    } else {
+                        adaptiveController = null
+                    }
+
                     nextTapDue = SystemClock.uptimeMillis()
                     handler.removeCallbacks(tapTask)
                     scheduleNextTap()
@@ -85,9 +100,13 @@ class TapAccessibilityService : AccessibilityService() {
         accessibilityReady = true
         prefs.edit().putBoolean("accessibility_connected", true).apply()
         sessionState = prefs.getString("session_state", "STOPPED") ?: "STOPPED"
+        adaptiveEnabled = prefs.getBoolean("adaptive_enabled", false)
+        performanceMetrics.reset(SystemClock.uptimeMillis())
+        adaptiveController = null
         if (sessionState == "RUNNING") {
             // Allow the overlay to refresh its touch-through state before dispatch resumes.
             nextTapDue = SystemClock.uptimeMillis() + 120L
+            if (adaptiveEnabled) initializeAdaptiveController()
         }
         publishState()
         requestForegroundRefresh(0L)
@@ -97,7 +116,10 @@ class TapAccessibilityService : AccessibilityService() {
     private fun handleCommand(command: String) {
         when (command) {
             "start" -> {
-                if (sessionState == "STOPPED") resetCounters()
+                if (sessionState == "STOPPED") {
+                    resetCounters()
+                    if (adaptiveEnabled) initializeAdaptiveController()
+                }
                 sessionState = "RUNNING"
                 // Keep the existing short overlay hand-off delay.
                 nextTapDue = SystemClock.uptimeMillis() + 120L
@@ -116,6 +138,7 @@ class TapAccessibilityService : AccessibilityService() {
             }
             "resume" -> {
                 sessionState = "RUNNING"
+                if (adaptiveEnabled && adaptiveController == null) initializeAdaptiveController()
                 prefs.edit().putString("session_state", sessionState).apply()
                 nextTapDue = SystemClock.uptimeMillis()
                 handler.removeCallbacks(tapTask)
@@ -124,6 +147,7 @@ class TapAccessibilityService : AccessibilityService() {
             }
             "stop" -> {
                 sessionState = "STOPPED"
+                adaptiveController = null
                 prefs.edit().putString("session_state", sessionState).apply()
                 handler.removeCallbacks(tapTask)
                 handler.removeCallbacks(foregroundRetryTask)
@@ -136,10 +160,41 @@ class TapAccessibilityService : AccessibilityService() {
     }
 
     private fun resetCounters() {
-        sentCount = 0
-        completedCount = 0
-        cancelledCount = 0
-        rejectedCount = 0
+        performanceMetrics.reset(SystemClock.uptimeMillis())
+        adaptiveController = null
+    }
+
+    private fun initializeAdaptiveController() {
+        val now = SystemClock.uptimeMillis()
+        val ceiling = prefs.getInt("cps", 10).coerceIn(1, 30)
+        val initial = minOf(5, ceiling)
+        adaptiveController = AdaptiveRateController(
+            initialCps = initial,
+            ceilingCps = ceiling,
+            startedAtMs = now,
+            baseline = performanceMetrics.snapshot(now)
+        )
+    }
+
+    private fun activeCps(): Int {
+        val manualCeiling = prefs.getInt("cps", 10).coerceIn(1, 30)
+        return if (adaptiveEnabled) {
+            adaptiveController?.currentCps ?: minOf(5, manualCeiling)
+        } else {
+            manualCeiling
+        }
+    }
+
+    private fun evaluateAdaptiveRate() {
+        if (!adaptiveEnabled || sessionState != "RUNNING") return
+        val now = SystemClock.uptimeMillis()
+        val controller = adaptiveController ?: return
+        val before = controller.currentCps
+        val after = controller.evaluate(now, performanceMetrics.snapshot(now))
+        if (after != before) {
+            nextTapDue = now
+            handler.removeCallbacks(tapTask)
+        }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -232,7 +287,7 @@ class TapAccessibilityService : AccessibilityService() {
 
     private fun scheduleNextTap() {
         if (sessionState != "RUNNING" || !accessibilityReady || !tiktokForeground || gestureInFlight) return
-        val interval = timingEngine.intervalForCps(prefs.getInt("cps", 10))
+        val interval = timingEngine.intervalForCps(activeCps())
         val now = SystemClock.uptimeMillis()
         if (nextTapDue == 0L || nextTapDue < now) nextTapDue = now
         handler.removeCallbacks(tapTask)
@@ -242,7 +297,7 @@ class TapAccessibilityService : AccessibilityService() {
     private fun dispatchNextTap() {
         if (sessionState != "RUNNING" || !accessibilityReady || !tiktokForeground || gestureInFlight) return
 
-        val cps = prefs.getInt("cps", 10).coerceIn(1, 30)
+        val cps = activeCps()
         val interval = timingEngine.intervalForCps(cps)
         val now = SystemClock.uptimeMillis()
         if (nextTapDue == 0L) nextTapDue = now
@@ -268,28 +323,34 @@ class TapAccessibilityService : AccessibilityService() {
             .build()
 
         gestureInFlight = true
+        val dispatchStartedAt = SystemClock.uptimeMillis()
+        performanceMetrics.recordAttempt()
         val acceptedByAndroid = dispatchGesture(gesture, object : GestureResultCallback() {
             override fun onCompleted(gestureDescription: GestureDescription?) {
+                val completedAt = SystemClock.uptimeMillis()
                 gestureInFlight = false
-                completedCount++
+                performanceMetrics.recordCompleted(completedAt - dispatchStartedAt, completedAt)
+                evaluateAdaptiveRate()
                 publishState()
                 scheduleNextTap()
             }
 
             override fun onCancelled(gestureDescription: GestureDescription?) {
                 gestureInFlight = false
-                cancelledCount++
+                performanceMetrics.recordCancelled()
+                evaluateAdaptiveRate()
                 publishState()
                 scheduleNextTap()
             }
         }, handler)
 
         if (acceptedByAndroid) {
-            sentCount++
+            performanceMetrics.recordAccepted()
             publishState()
         } else {
             gestureInFlight = false
-            rejectedCount++
+            performanceMetrics.recordRejected()
+            evaluateAdaptiveRate()
             publishState()
             scheduleNextTap()
         }
@@ -303,15 +364,24 @@ class TapAccessibilityService : AccessibilityService() {
             sessionState == "PAUSED" -> "PAUSADO"
             else -> "DETENIDO"
         }
+        val snapshot = performanceMetrics.snapshot(SystemClock.uptimeMillis())
         sendBroadcast(
             Intent(ACTION_STATE)
                 .setPackage(packageName)
                 .putExtra("state", visibleState)
-                .putExtra("sent", sentCount)
-                .putExtra("completed", completedCount)
-                .putExtra("cancelled", cancelledCount)
-                .putExtra("rejected", rejectedCount)
+                .putExtra("attempted", snapshot.attempts)
+                .putExtra("accepted", snapshot.accepted)
+                .putExtra("sent", snapshot.accepted) // Backward-compatible field for older panels.
+                .putExtra("completed", snapshot.completed)
+                .putExtra("cancelled", snapshot.cancelled)
+                .putExtra("rejected", snapshot.rejected)
+                .putExtra("completion_percent", snapshot.completionPercent)
+                .putExtra("effective_cps", snapshot.effectiveCps)
+                .putExtra("average_gesture_ms", snapshot.averageGestureMs)
+                .putExtra("total_gesture_ms", snapshot.totalGestureMs)
                 .putExtra("cps", prefs.getInt("cps", 10).coerceIn(1, 30))
+                .putExtra("active_cps", activeCps())
+                .putExtra("adaptive_enabled", adaptiveEnabled)
                 .putExtra("accessibility_connected", accessibilityReady)
         )
     }
