@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accessibility_description">Detecta cuándo TikTok está en primer plano y permite ejecutar toques repetidos en el punto flotante que colocas.</string>
+</resources>
