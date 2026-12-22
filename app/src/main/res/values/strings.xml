@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="accessibility_description">Envía gestos al punto elegido y consulta únicamente el nombre del paquete de la ventana de Accesibilidad activa para detectar cuándo TikTok está en primer plano. No lee textos ni contenido de pantalla.</string>
+    <string name="accessibility_description">Envía gestos al punto elegido en cualquier aplicación mientras la sesión global esté activa. No consulta qué aplicación está en primer plano ni lee contenido de pantalla.</string>
 </resources>
