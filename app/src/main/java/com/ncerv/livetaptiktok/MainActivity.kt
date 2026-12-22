@@ -136,7 +136,7 @@ class MainActivity : Activity() {
             textSize = 13f
             letterSpacing = 0.02f
             setTextColor(INK)
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            typeface = Typeface.create("monospace", Typeface.BOLD)
             background = pixel(ACID, YELLOW, ORANGE)
         }
         masthead.addView(monogram, LinearLayout.LayoutParams(dp(38), dp(34)))
@@ -161,7 +161,7 @@ class MainActivity : Activity() {
         ).apply { topMargin = dp(17); bottomMargin = dp(22) })
 
         root.addView(text("PLAYER 01  //  GLOBAL MODE", 9f, CYAN, true).apply { letterSpacing = 0.10f })
-        root.addView(text("Control de\nsesión.", 31f, PAPER, false).apply {
+        root.addView(text("Toca.\nPausa.\nControla.", 30f, PAPER, true).apply {
             typeface = Typeface.create("monospace", Typeface.BOLD)
             setLineSpacing(dp(-2).toFloat(), 1f)
             setPadding(0, dp(6), 0, dp(15))
@@ -181,7 +181,7 @@ class MainActivity : Activity() {
             setPadding(dp(9), 0, 0, 0)
         }
         statusStrip.addView(statusView, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        statusStrip.addView(text("GLOBAL TAP MODE", 8f, MUTED, true).apply {
+        statusStrip.addView(text("TOUCH ANYWHERE", 8f, MUTED, true).apply {
             letterSpacing = 0.05f
         })
         root.addView(statusStrip)
@@ -254,7 +254,7 @@ class MainActivity : Activity() {
             isChecked = prefs.getBoolean("adaptive_enabled", false)
             if (Build.VERSION.SDK_INT >= 21) {
                 thumbTintList = ColorStateList.valueOf(PAPER)
-                trackTintList = ColorStateList.valueOf(ACID)
+                trackTintList = ColorStateList.valueOf(MAGENTA)
             }
             setOnCheckedChangeListener { _, checked ->
                 if (updatingAdaptiveSwitch) return@setOnCheckedChangeListener
@@ -324,7 +324,7 @@ class MainActivity : Activity() {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply { topMargin = dp(15) })
         diagnostics.addView(text(
-            "Estos datos describen respuestas de Android, no likes confirmados por TikTok.",
+            "RUST CORE / ANDROID GESTURE BRIDGE. La finalización de Android no confirma la recepción de la app destino.",
             9f, MUTED
         ).apply { setPadding(0, dp(12), 0, 0) })
         root.addView(diagnostics, sectionMargins())
@@ -333,7 +333,7 @@ class MainActivity : Activity() {
         val tools = panel()
         tools.addView(sectionLabel("04", "HERRAMIENTAS"))
         tools.addView(text(
-            "Modo global: los toques se envían en cualquier app mientras la sesión esté activa. Pausa antes de usar el teléfono normalmente.",
+            "MODO GLOBAL: los toques se envían a cualquier app. Mantén el panel visible y pausa antes de usar el teléfono normalmente.",
             10f, MUTED
         ).apply { setPadding(0, dp(7), 0, dp(12)) })
         tools.addView(actionButton("ABRIR PANEL FLOTANTE", MAGENTA, INK) { startOverlay() })
@@ -367,12 +367,12 @@ class MainActivity : Activity() {
         statusView.text = state
         val color = when (state) {
             "ACTIVO GLOBAL" -> GREEN
-            "MODO GLOBAL" -> CYAN
-            "PAUSADO" -> 0xFFE0B46B.toInt()
+            "PAUSADO" -> YELLOW
+            "ACCESIBILIDAD OFF" -> MAGENTA
             else -> MUTED
         }
         statusView.setTextColor(if (state == "ACTIVO GLOBAL") GREEN else PAPER)
-        statusDot.background = circle(color)
+        statusDot.background = pixel(color, color, PURPLE)
     }
 
     private fun sectionLabel(index: String, title: String) = LinearLayout(this).apply {
@@ -389,7 +389,7 @@ class MainActivity : Activity() {
         val cell = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         cell.addView(text(label, 8f, MUTED, true).apply { letterSpacing = 0.06f })
         val valueView = text(value, 20f, PAPER, false).apply {
-            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+            typeface = Typeface.create("monospace", Typeface.BOLD)
             setPadding(0, dp(5), 0, 0)
         }
         cell.addView(valueView)
@@ -491,9 +491,9 @@ class MainActivity : Activity() {
     private fun updateAdaptiveHint() {
         val adaptive = prefs.getBoolean("adaptive_enabled", false)
         adaptiveHint.text = when {
-            adaptive -> "Ajuste automático gestionado por Rust. Tope de seguridad: 20 CPS."
-            currentCps() > 20 -> "Velocidad manual alta. Los toques actúan en cualquier app mientras esté activa la sesión."
-            else -> "MODO GLOBAL: cada toque va a la app situada debajo del marcador."
+            adaptive -> "Ajuste de velocidad en Rust. Tope automático: 20 CPS."
+            currentCps() > 20 -> "Velocidad manual alta. Mantén el panel a mano para pausar."
+            else -> "MODO GLOBAL: el marcador actúa en cualquier app mientras la sesión esté activa."
         }
     }
 
