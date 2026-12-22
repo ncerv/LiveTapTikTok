@@ -224,13 +224,26 @@ class TapAccessibilityService : AccessibilityService() {
      */
     private fun refreshForegroundState() {
         if (!accessibilityReady) return
-        val root = try { rootInActiveWindow } catch (_: Exception) { null } ?: return
-        val activePackage = try { root.packageName?.toString() } catch (_: Exception) { null }
-        @Suppress("DEPRECATION")
-        root.recycle()
-        if (!activePackage.isNullOrBlank() && activePackage != packageName) {
-            applyForegroundState(TikTokPackageMatcher.isTikTok(activePackage))
+        val root = try { rootInActiveWindow } catch (_: Exception) { null }
+        if (root == null) {
+            if (tiktokForeground && sessionState == "RUNNING") scheduleNextTap()
+            return
         }
+        val activePackage = try {
+            root.packageName?.toString()
+        } catch (_: Exception) {
+            null
+        } finally {
+            @Suppress("DEPRECATION")
+            root.recycle()
+        }
+
+        // A non-focusable LiveTap overlay must not erase a previously observed TikTok state.
+        if (activePackage.isNullOrBlank() || activePackage == packageName) {
+            if (tiktokForeground && sessionState == "RUNNING") scheduleNextTap()
+            return
+        }
+        applyForegroundState(TikTokPackageMatcher.isTikTok(activePackage))
     }
 
     private fun applyForegroundState(isTikTok: Boolean) {
