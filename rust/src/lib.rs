@@ -450,7 +450,7 @@ mod tests {
         engine.record_completed(20, 203);
 
         assert_eq!(engine.metric(2, 203), 2);
-        assert_eq!(engine.metric(6, 203), 400); // 2 completions in a 5 s window: 0.4 CPS.
+        assert_eq!(engine.metric(6, 203), 9_852); // Partial first window: 2 completions / 203 ms.
         assert_eq!(engine.metric(10, 1_203), 1_000);
     }
 
