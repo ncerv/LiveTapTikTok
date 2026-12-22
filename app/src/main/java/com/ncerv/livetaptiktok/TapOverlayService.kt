@@ -37,6 +37,7 @@ class TapOverlayService : Service() {
     private var stateLabel: TextView? = null
     private var statsLabel: TextView? = null
     private var cpsLabel: TextView? = null
+    private var adaptiveButton: TextView? = null
     private var startButton: TextView? = null
     private var minimizeButton: TextView? = null
     private var receiverRegistered = false
@@ -66,8 +67,10 @@ class TapOverlayService : Service() {
                 }
                 TapAccessibilityService.ACTION_CONFIG -> {
                     val cps = intent.getIntExtra("cps", currentCps()).coerceIn(1, 30)
-                    prefs.edit().putInt("cps", cps).apply()
+                    val adaptive = intent.getBooleanExtra("adaptive", prefs.getBoolean("adaptive_enabled", false))
+                    prefs.edit().putInt("cps", cps).putBoolean("adaptive_enabled", adaptive).apply()
                     updateCps(cps)
+                    updateAdaptiveButton(adaptive)
                 }
             }
         }
@@ -134,11 +137,12 @@ class TapOverlayService : Service() {
     }
 
     private fun createPanel() {
-        val panelWidth = min(dp(116), max(dp(100), resources.displayMetrics.widthPixels - dp(16)))
+        val panelWidth = min(dp(154), max(dp(136), resources.displayMetrics.widthPixels - dp(16)))
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(7), dp(7), dp(7), dp(8))
-            background = rounded(0xF018202D.toInt(), dp(16), 0xFF7256D9.toInt())
+            setPadding(dp(10), dp(10), dp(10), dp(11))
+            background = rounded(0xF00D1422.toInt(), dp(19), 0xFF7965E8.toInt())
+            elevation = dp(10).toFloat()
         }
 
         val header = LinearLayout(this).apply {
@@ -146,12 +150,12 @@ class TapOverlayService : Service() {
             gravity = Gravity.CENTER_VERTICAL
         }
         val dragHandle = TextView(this).apply {
-            text = "LT"
-            textSize = 16f
+            text = "LIVE TAP"
+            textSize = 11f
             setTextColor(Color.WHITE)
             setTypeface(null, android.graphics.Typeface.BOLD)
             gravity = Gravity.CENTER
-            background = rounded(0xFF303A4B.toInt(), dp(10))
+            background = rounded(0xFF34304F.toInt(), dp(10))
         }
         header.addView(dragHandle, LinearLayout.LayoutParams(0, dp(34), 1f))
 
@@ -206,16 +210,17 @@ class TapOverlayService : Service() {
             setTextColor(0xFFE8DFFF.toInt())
             setPadding(0, dp(7), 0, dp(5))
             setSingleLine(true)
+            background = rounded(0xFF1D2940.toInt(), dp(10))
         }
         expandedContent?.addView(stateLabel, fullWidth(dp(28)))
 
-        startButton = makeButton("INICIAR", 0xFF6950C9.toInt(), 0, dp(37)).apply {
+        startButton = makeButton("INICIAR", 0xFF765FE5.toInt(), 0, dp(40)).apply {
             setOnClickListener {
                 val command = if (prefs.getString("session_state", "STOPPED") == "PAUSED") "resume" else "start"
                 sendCommand(command)
             }
         }
-        expandedContent?.addView(startButton, fullWidth(dp(37)))
+        expandedContent?.addView(startButton, fullWidth(dp(40)))
 
         val pause = makeButton("PAUSAR", 0xFF354052.toInt(), 0, dp(34)).apply {
             setOnClickListener { sendCommand("pause") }
@@ -255,16 +260,24 @@ class TapOverlayService : Service() {
         cpsControls.addView(makeButton("+", 0xFF354052.toInt(), 0, dp(32)).apply {
             setOnClickListener { changeCps(1) }
         }, LinearLayout.LayoutParams(0, dp(32), 1f).apply { leftMargin = dp(4) })
-        expandedContent?.addView(cpsControls, fullWidth(dp(32), dp(3)))
+        expandedContent?.addView(cpsControls, fullWidth(dp(34), dp(4)))
+
+        adaptiveButton = makeButton(
+            if (prefs.getBoolean("adaptive_enabled", false)) "AUTO ACTIVADO" else "AUTO DESACTIVADO",
+            if (prefs.getBoolean("adaptive_enabled", false)) 0xFF246C61.toInt() else 0xFF354052.toInt(),
+            0, dp(30)
+        ).apply { setOnClickListener { toggleAdaptive() } }
+        expandedContent?.addView(adaptiveButton, fullWidth(dp(30), dp(7)))
 
         statsLabel = TextView(this).apply {
-            text = "Enviados 0\nOK Android 0\nCancelados 0"
-            textSize = 9f
+            text = "INTENTOS 0\nANDROID OK 0\nCANCELADOS 0"
+            textSize = 10f
             gravity = Gravity.CENTER
             setTextColor(0xFFB9C3D2.toInt())
-            setPadding(0, dp(7), 0, dp(2))
+            setPadding(dp(5), dp(8), dp(5), dp(8))
+            background = rounded(0xFF172234.toInt(), dp(11))
         }
-        expandedContent?.addView(statsLabel, fullWidth(dp(66)))
+        expandedContent?.addView(statsLabel, fullWidth(dp(82), dp(8)))
 
         root.addView(expandedContent)
         panelView = root
@@ -304,7 +317,7 @@ class TapOverlayService : Service() {
             setTypeface(null, android.graphics.Typeface.BOLD)
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(0xD96E50D8.toInt())
+                setColor(0xD97863E8.toInt())
                 setStroke(dp(2), Color.WHITE)
             }
             elevation = dp(8).toFloat()
@@ -485,7 +498,7 @@ class TapOverlayService : Service() {
     private fun updateCps(cps: Int, activeCps: Int = lastActiveCps.takeIf { it > 0 } ?: cps) {
         lastActiveCps = activeCps.coerceIn(1, 30)
         cpsLabel?.text = if (prefs.getBoolean("adaptive_enabled", false)) {
-            "AUTO $lastActiveCps/$cps"
+            "AUTO $lastActiveCps/${min(cps, AdaptiveRateController.MAX_ADAPTIVE_CPS)}"
         } else {
             "$cps CPS"
         }
@@ -516,12 +529,13 @@ class TapOverlayService : Service() {
         }
         statsLabel?.text = String.format(
             java.util.Locale.US,
-            "Intentos %d\nAceptados %d · OK %d\nCancel %d · Rech %d\nReal %.2f CPS\nMedia %d ms · %.1f%%",
+            "INTENTOS %d\nACEPTADOS %d · ANDROID OK %d\nCANCEL %d · RECH %d\nEFECTIVO %.1f CPS\nCALLBACK %d ms · %.1f%%",
             attempted, accepted, completed, cancelled, rejected,
             effectiveCps, averageMs, completionPercent
         )
+        updateAdaptiveButton(adaptive)
         if (adaptive) {
-            cpsLabel?.text = "AUTO $activeCps/$cps"
+            cpsLabel?.text = "AUTO $activeCps/${min(cps, AdaptiveRateController.MAX_ADAPTIVE_CPS)}"
             lastActiveCps = activeCps
         } else {
             updateCps(cps, activeCps)
@@ -531,6 +545,11 @@ class TapOverlayService : Service() {
             "ACTIVO", "ESPERANDO TIKTOK" -> "INICIAR"
             else -> "INICIAR"
         }
+        stateLabel?.setTextColor(when (state) {
+            "ACTIVO" -> 0xFF82E2C2.toInt()
+            "PAUSADO" -> 0xFFFFC66E.toInt()
+            else -> 0xFFE0D8FF.toInt()
+        })
         setMarkerPassThrough(state == "ACTIVO" || state == "ESPERANDO TIKTOK")
     }
 
@@ -543,9 +562,40 @@ class TapOverlayService : Service() {
         isClickable = true
         isFocusable = true
         minWidth = width
-        background = rounded(color, dp(9))
+        background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(color, darker(color))).apply {
+            cornerRadius = dp(11).toFloat()
+        }
         layoutParams = LinearLayout.LayoutParams(width, height)
     }
+
+
+    private fun toggleAdaptive() {
+        val enabled = !prefs.getBoolean("adaptive_enabled", false)
+        prefs.edit().putBoolean("adaptive_enabled", enabled).apply()
+        sendBroadcast(
+            Intent(TapAccessibilityService.ACTION_CONFIG)
+                .setPackage(packageName)
+                .putExtra("cps", currentCps())
+                .putExtra("adaptive", enabled)
+        )
+        updateAdaptiveButton(enabled)
+        updateCps(currentCps())
+    }
+
+    private fun updateAdaptiveButton(enabled: Boolean) {
+        adaptiveButton?.text = if (enabled) "AUTO ACTIVADO" else "AUTO DESACTIVADO"
+        adaptiveButton?.background = GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            if (enabled) intArrayOf(0xFF287D70.toInt(), 0xFF1B514B.toInt())
+            else intArrayOf(0xFF354052.toInt(), 0xFF263247.toInt())
+        ).apply { cornerRadius = dp(9).toFloat() }
+    }
+
+    private fun darker(color: Int): Int = Color.rgb(
+        (Color.red(color) * 0.78f).toInt(),
+        (Color.green(color) * 0.78f).toInt(),
+        (Color.blue(color) * 0.78f).toInt()
+    )
 
     private fun fullWidth(height: Int, topMargin: Int = 0) =
         LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, height).apply { this.topMargin = topMargin }
