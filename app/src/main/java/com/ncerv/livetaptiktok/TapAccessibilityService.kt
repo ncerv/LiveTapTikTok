@@ -343,6 +343,8 @@ class TapAccessibilityService : AccessibilityService() {
                 .putExtra("completion_percent", snapshot.completionPercent)
                 .putExtra("effective_cps", snapshot.effectiveCps)
                 .putExtra("average_gesture_ms", snapshot.averageGestureMs)
+                .putExtra("average_completion_gap_ms", snapshot.averageCompletionGapMs)
+                .putExtra("max_completion_gap_ms", snapshot.maxCompletionGapMs)
                 .putExtra("total_gesture_ms", snapshot.totalGestureMs)
                 .putExtra("cps", prefs.getInt("cps", 10).coerceIn(1, 30))
                 .putExtra("active_cps", activeCps())
