@@ -2,7 +2,7 @@
 
 ## 1.4.1 — foreground stability, diagnostics and compact premium UI
 - Restored event-driven foreground detection using Android window-state/window-change package events, matching the 1.2.2 behavior that was previously working for the user.
-- Removed frequent active-root polling on content-change events. A one-time active-root package snapshot is retained on service connect/start/resume; a LiveTap overlay root no longer clears an already observed TikTok foreground state.
+- Restored the 1.2.2 foreground flow: Android window-state, windows-changed and window-content-changed events are coalesced into active-root package checks; while TikTok is not resolved, the service retries every 500 ms.
 - Removed the window-content-changed event subscription to reduce noisy accessibility events.
 - The service now publishes one UI state update after the gesture callback instead of one after dispatch acceptance and another after completion.
 - Added rolling callback spacing measurements: average interval and maximum interval between Android gesture-completion callbacks in the last five seconds. These show whether pauses occur in Android's dispatch pipeline.
@@ -19,7 +19,7 @@
 - These measurements do not confirm that TikTok counted a like or minigame point.
 
 ## Background behavior
-The service reads only the active accessibility root's package name for the one-time foreground snapshot. During normal operation it follows Android window-state and windows-changed event package names. It does not inspect view text, labels or TikTok content.
+The service reads only the active accessibility root's package name during foreground checks. It does not inspect view text, labels or TikTok content.
 
 ## Build and validation
 GitHub Actions runs Rust unit tests, Kotlin unit tests, builds the Rust library for ARM64/ARM32/x86_64, builds the APK, verifies the package/version and checks all native libraries. CI cannot perform a physical TikTok LIVE test; the new callback-gap diagnostics are intended to separate Android scheduling pauses from TikTok-side visual/like handling on a real device.
