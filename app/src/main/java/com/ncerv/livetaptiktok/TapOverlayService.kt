@@ -322,11 +322,12 @@ class TapOverlayService : Service() {
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             setTypeface(null, android.graphics.Typeface.BOLD)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(0xFF50DDF5.toInt())
-                setStroke(dp(2), 0xFFFFD45A.toInt())
-            }
+            background = PixelArtDrawable(
+                0xFF50DDF5.toInt(),
+                0xFFFFD45A.toInt(),
+                0xFF191631.toInt(),
+                dp(4)
+            )
             elevation = dp(8).toFloat()
             contentDescription = "Punto de toque; arrástralo cuando el autoclicker esté pausado"
         }
@@ -549,7 +550,7 @@ class TapOverlayService : Service() {
         updateAdaptiveButton(adaptive)
         lastActiveCps = activeCps
         cpsLabel?.text = if (adaptive) {
-            "A $activeCps/${cps.coerceAtMost(AdaptiveRateController.MAX_ADAPTIVE_CPS)}"
+            "A $activeCps/${cps.coerceAtMost(RustTapEngine.MAX_ADAPTIVE_CPS)}"
         } else {
             "$cps CPS"
         }
