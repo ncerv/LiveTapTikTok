@@ -366,15 +366,15 @@ class TapAccessibilityService : AccessibilityService() {
     }
 
     override fun onInterrupt() {
-        // An interruption is not a user-requested pause. Keep RUNNING intent and
-        // re-check the foreground app; when the service is usable again it can resume.
+        // Preserve the user's RUNNING intent, then perform one foreground snapshot.
         handler.removeCallbacks(tapTask)
         gestureInFlight = false
         tiktokForeground = false
         nextTapDue = 0L
         publishState()
         if (sessionState == "RUNNING" && accessibilityReady) {
-}
+            handler.postDelayed({ refreshForegroundState() }, 250L)
+        }
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
