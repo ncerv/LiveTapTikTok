@@ -19,7 +19,9 @@ class GesturePerformanceMetrics(
         val completionPercent: Float,
         val effectiveCps: Float,
         val averageGestureMs: Long,
-        val totalGestureMs: Long
+        val totalGestureMs: Long,
+        val averageCompletionGapMs: Long,
+        val maxCompletionGapMs: Long
     )
 
     private val recentCompletions = ArrayDeque<Long>()
@@ -79,6 +81,10 @@ class GesturePerformanceMetrics(
             else completed * 100f / attempts
         val effectiveCps = recentCompletions.size * 1_000f / measurementMs
         val averageMs = if (completed == 0) 0L else totalGestureMs / completed
+        val timestamps = recentCompletions.toList()
+        val gaps = timestamps.zipWithNext { previous, current -> current - previous }
+        val averageGapMs = if (gaps.isEmpty()) 0L else gaps.sum() / gaps.size
+        val maxGapMs = gaps.maxOrNull() ?: 0L
         return Snapshot(
             attempts = attempts,
             accepted = accepted,
@@ -88,7 +94,9 @@ class GesturePerformanceMetrics(
             completionPercent = completionPercent,
             effectiveCps = effectiveCps,
             averageGestureMs = averageMs,
-            totalGestureMs = totalGestureMs
+            totalGestureMs = totalGestureMs,
+            averageCompletionGapMs = averageGapMs,
+            maxCompletionGapMs = maxGapMs
         )
     }
 
