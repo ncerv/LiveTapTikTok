@@ -1,27 +1,36 @@
-# LiveTap TikTok
+# LiveTap — Pixel Edition 1.5.0
 
-## 1.4.1 — foreground stability, diagnostics and compact premium UI
-- Restored the foreground-detection flow used in 1.2.2: window events are debounced, the active root package is checked, and a 500 ms retry is used while TikTok is unresolved.
-- Restored the 1.2.2 foreground flow: Android window-state, windows-changed and window-content-changed events are coalesced into active-root package checks; while TikTok is not resolved, the service retries every 500 ms.
-- The service now publishes one UI state update after the gesture callback instead of one after dispatch acceptance and another after completion.
-- Added rolling callback spacing measurements: average interval and maximum interval between Android gesture-completion callbacks in the last five seconds. These show whether pauses occur in Android's dispatch pipeline.
-- Replaced the main screen with a restrained graphite/ivory interface, monospaced timing values, thin dividers and a single acid-green action accent. Removed the previous gradients, glow and decorative pills.
-- Replaced the floating card with a compact 118 dp dock, collapsed by default. A small run/pause control stays available in the dock; the expanded panel contains CPS, adaptive mode, pause/stop and callback diagnostics.
-- Preserved the sequential GestureDescription dispatch path, target marker coordinates and gesture duration formula.
-- Adaptive mode starts at up to 8 CPS, increases by one CPS per healthy five-second window and remains limited to 20 CPS. Manual mode continues to allow 1–30 CPS.
+## Global tapping
+- LiveTap no consulta el paquete que está al frente ni exige que TikTok esté abierto.
+- Una sesión iniciada envía los gestos al punto TAP guardado en cualquier app visible.
+- La sesión sigue funcionando al cambiar de app; usa PAUSA o DETENER antes de tocar el teléfono con normalidad.
+- El marcador pasa a ser no táctil durante la sesión para que el gesto atraviese la superposición. El panel flotante permanece visible como control de seguridad.
+- La configuración de Accesibilidad no solicita acceso al contenido de las ventanas.
 
-## Gesture diagnostics
-- Attempts, Android-accepted requests, completed callbacks, cancellations and immediate rejections are tracked separately.
-- Effective CPS is based on completed callbacks in a rolling five-second window.
-- Average callback duration measures elapsed time from dispatch request to Android callback.
-- Average/max completion gap measures spacing between adjacent completed gestures in the same rolling window. A large maximum gap indicates that Android-side completions themselves paused.
-- These measurements do not confirm that TikTok counted a like or minigame point.
+## Rust tap engine
+The Rust library now owns:
+- CPS validation and millisecond interval calculation.
+- Session timing and the next-deadline scheduler.
+- Adaptive CPS controller, with a 20 CPS ceiling in adaptive mode.
+- Attempt/accepted/completed/cancelled/rejected counters.
+- Rolling effective CPS, callback duration, average completion gap and current silence since the last completion.
 
-## Background behavior
-The service reads only the active accessibility root's package name during foreground checks. It does not inspect view text, labels or TikTok content.
+Kotlin is retained as the thin Android integration layer for APIs that must be called from the Android framework: AccessibilityService, dispatchGesture(), overlay windows, permissions and native UI. The interface is intentionally native Android; the tap engine and its timing/metrics decisions run in Rust through JNI.
+
+## Pixel-art interface
+- Colorful arcade palette: midnight violet, cyan, magenta, amber, orange and green.
+- Stepped pixel edges, hard shadows, monospace display type and square action controls.
+- Compact 118 dp floating dock, collapsed by default; quick start/pause, expand, and close.
+- Marker uses the same pixel treatment and remains draggable while paused.
+
+## Diagnostics
+- Android gesture-completion metrics do not confirm the target app's own processing or visual response.
+- The maximum gap includes both the largest adjacent completion gap in the five-second rolling window and ongoing silence since the most recent Android completion.
+- These metrics are intended to distinguish pauses in Android gesture callbacks from behavior occurring inside the destination app. They do not bypass or alter destination-app limits.
 
 ## Build and validation
-GitHub Actions runs Rust unit tests, Kotlin unit tests, builds the Rust library for ARM64/ARM32/x86_64, builds the APK, verifies the package/version and checks all native libraries. CI cannot perform a physical TikTok LIVE test; the new callback-gap diagnostics are intended to separate Android scheduling pauses from TikTok-side visual/like handling on a real device.
+GitHub Actions runs Rust unit tests, Kotlin unit tests, builds the native library for ARM64/ARM32/x86_64, builds the APK, verifies package/version and checks that all native libraries are packaged.
+A physical test on the user's device is still required; CI cannot validate app-specific visual feedback or destination-app processing.
 
 ## Permissions
 The user must grant overlay permission and explicitly enable the LiveTap Accessibility Service.
