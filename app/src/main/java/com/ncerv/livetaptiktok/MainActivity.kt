@@ -6,7 +6,9 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
@@ -28,14 +30,24 @@ class MainActivity : Activity() {
     private lateinit var cpsView: TextView
     private lateinit var cpsSeek: SeekBar
     private lateinit var adaptiveSwitch: Switch
+    private lateinit var adaptiveHint: TextView
     private lateinit var statsView: TextView
+    private var updatingAdaptiveSwitch = false
 
     private val stateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            statusView.text = intent?.getStringExtra("state") ?: "DETENIDO"
+            val state = intent?.getStringExtra("state") ?: "DETENIDO"
+            statusView.text = state
+            statusView.setTextColor(when (state) {
+                "ACTIVO" -> GREEN
+                "PAUSADO" -> AMBER
+                "ESPERANDO TIKTOK" -> CYAN
+                else -> PURPLE_LIGHT
+            })
+
             val attempted = intent?.getIntExtra("attempted", 0) ?: 0
             val accepted = intent?.getIntExtra("accepted", 0) ?: 0
-            val done = intent?.getIntExtra("completed", 0) ?: 0
+            val completed = intent?.getIntExtra("completed", 0) ?: 0
             val cancelled = intent?.getIntExtra("cancelled", 0) ?: 0
             val rejected = intent?.getIntExtra("rejected", 0) ?: 0
             val effectiveCps = intent?.getFloatExtra("effective_cps", 0f) ?: 0f
@@ -45,15 +57,18 @@ class MainActivity : Activity() {
             val adaptive = intent?.getBooleanExtra("adaptive_enabled", false) ?: false
             statsView.text = String.format(
                 java.util.Locale.US,
-                "Intentos: %d · Aceptados: %d\nCompletados: %d · Cancelados: %d · Rechazados: %d\nCPS efectivo (ventana 5 s): %.2f · Activo: %d CPS%s\nFinalización: %.1f%% · Latencia media: %d ms",
-                attempted, accepted, done, cancelled, rejected, effectiveCps, activeCps,
-                if (adaptive) " (AUTO)" else "", completionPercent, averageMs
+                "GESTOS ANDROID\nIntentos       %d       Aceptados       %d\nCompletados  %d       Cancelados    %d\nRechazados   %d       Finalización  %.1f%%\n\nVELOCIDAD MEDIDA\n%.2f CPS efectivos     ·     %d ms de callback\nActivo: %d CPS%s",
+                attempted, accepted, completed, cancelled, rejected, completionPercent,
+                effectiveCps, averageMs, activeCps, if (adaptive) " · AUTO" else ""
             )
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = BG
+        window.navigationBarColor = BG
+        window.decorView.systemUiVisibility = 0
         buildScreen()
     }
 
@@ -81,7 +96,10 @@ class MainActivity : Activity() {
             updateCpsLabel(cps)
         }
         if (::adaptiveSwitch.isInitialized) {
+            updatingAdaptiveSwitch = true
             adaptiveSwitch.isChecked = prefs.getBoolean("adaptive_enabled", false)
+            updatingAdaptiveSwitch = false
+            updateAdaptiveHint()
         }
         if (::statusView.isInitialized) {
             statusView.text = when (prefs.getString("session_state", "STOPPED")) {
@@ -94,61 +112,83 @@ class MainActivity : Activity() {
 
     private fun buildScreen() {
         val scroll = ScrollView(this).apply {
-            setBackgroundColor(0xFF111722.toInt())
+            setBackgroundColor(BG)
             isFillViewport = true
+            clipToPadding = false
         }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(28), dp(20), dp(30))
+            setPadding(dp(20), dp(22), dp(20), dp(32))
         }
         scroll.addView(root)
         setContentView(scroll)
 
-        root.addView(TextView(this).apply {
-            text = "LiveTap"
-            textSize = 32f
+        val brandRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val logo = TextView(this).apply {
+            text = "LT"
+            gravity = Gravity.CENTER
+            textSize = 18f
             setTextColor(Color.WHITE)
-            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+            background = gradient(0xFF8872FF.toInt(), 0xFF4E3AB8.toInt(), dp(14))
+            elevation = dp(5).toFloat()
+        }
+        brandRow.addView(logo, LinearLayout.LayoutParams(dp(48), dp(48)))
+        val brandText = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), 0, 0, 0)
+        }
+        brandText.addView(text("LIVETAP", 15f, WHITE, true))
+        brandText.addView(text("TIKTOK LIVE TOOLS", 9f, MUTED, true).apply { letterSpacing = 0.13f })
+        brandRow.addView(brandText, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        brandRow.addView(pill("v1.4.0", 0xFF282542.toInt(), PURPLE_LIGHT))
+        root.addView(brandRow)
+
+        root.addView(text("Controla el ritmo.", 29f, WHITE, true).apply {
+            setPadding(0, dp(24), 0, dp(3))
         })
-        root.addView(TextView(this).apply {
-            text = "Control de toques para minijuegos"
-            textSize = 15f
-            setTextColor(0xFFABB6C8.toInt())
-            setPadding(0, dp(4), 0, dp(18))
+        root.addView(text("Ajusta la velocidad y el punto de toque con precisión.", 13f, MUTED).apply {
+            setPadding(0, 0, 0, dp(20))
         })
 
         val statusCard = card()
-        statusCard.addView(section("Estado de la sesión"))
-        statusView = TextView(this).apply {
-            text = "DETENIDO"
-            textSize = 21f
-            setTextColor(0xFFC6B6FF.toInt())
-            setTypeface(null, android.graphics.Typeface.BOLD)
-            setPadding(0, dp(8), 0, dp(5))
+        val statusHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        statusHeader.addView(text("ESTADO DE SESIÓN", 10f, MUTED, true).apply {
+            letterSpacing = 0.12f
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        statusHeader.addView(pill("EN TIEMPO REAL", 0xFF18312F.toInt(), GREEN))
+        statusCard.addView(statusHeader)
+        statusView = text("DETENIDO", 24f, PURPLE_LIGHT, true).apply {
+            setPadding(0, dp(12), 0, dp(5))
         }
         statusCard.addView(statusView)
-        statsView = TextView(this).apply {
-            text = "Enviados: 0 · Completados Android: 0 · Cancelados: 0 · Rechazados: 0"
-            textSize = 12f
-            setTextColor(0xFFABB6C8.toInt())
+        statusCard.addView(text("Las estadísticas reflejan gestos procesados por Android.", 11f, MUTED))
+        statsView = text(
+            "GESTOS ANDROID\nIntentos 0 · Aceptados 0 · Completados 0\nCancelados 0 · Rechazados 0",
+            11f, 0xFFC5CEE0.toInt()
+        ).apply {
+            setPadding(0, dp(16), 0, 0)
+            setLineSpacing(dp(4).toFloat(), 1f)
         }
         statusCard.addView(statsView)
         root.addView(statusCard, cardMargins())
 
         val speedCard = card()
-        speedCard.addView(section("Velocidad de toques"))
-        cpsView = TextView(this).apply {
-            textSize = 19f
-            setTextColor(Color.WHITE)
-            setPadding(0, dp(8), 0, dp(4))
-        }
+        speedCard.addView(section("Velocidad de toques", "Selecciona tu límite de CPS"))
+        cpsView = text("", 21f, WHITE, true).apply { setPadding(0, dp(15), 0, dp(2)) }
         speedCard.addView(cpsView)
         cpsSeek = SeekBar(this).apply {
             max = 29
             progress = currentCps() - 1
             if (Build.VERSION.SDK_INT >= 21) {
-                progressTintList = android.content.res.ColorStateList.valueOf(0xFF9A7BFF.toInt())
-                thumbTintList = android.content.res.ColorStateList.valueOf(0xFFE1DAFF.toInt())
+                progressTintList = ColorStateList.valueOf(PURPLE)
+                thumbTintList = ColorStateList.valueOf(WHITE)
             }
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
@@ -160,13 +200,24 @@ class MainActivity : Activity() {
                 override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
             })
         }
-        speedCard.addView(cpsSeek)
+        speedCard.addView(cpsSeek, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(42)
+        ).apply { topMargin = dp(5) })
+
+        val range = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        range.addView(text("1 CPS", 10f, MUTED), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        range.addView(text("30 CPS", 10f, MUTED))
+        speedCard.addView(range)
+
         adaptiveSwitch = Switch(this).apply {
             text = "Velocidad adaptativa"
             textSize = 14f
-            setTextColor(Color.WHITE)
+            setTextColor(WHITE)
+            thumbTintList = ColorStateList.valueOf(WHITE)
+            trackTintList = ColorStateList.valueOf(PURPLE_LIGHT)
             isChecked = prefs.getBoolean("adaptive_enabled", false)
             setOnCheckedChangeListener { _, checked ->
+                if (updatingAdaptiveSwitch) return@setOnCheckedChangeListener
                 prefs.edit().putBoolean("adaptive_enabled", checked).apply()
                 sendBroadcast(
                     Intent(TapAccessibilityService.ACTION_CONFIG)
@@ -174,112 +225,145 @@ class MainActivity : Activity() {
                         .putExtra("cps", currentCps())
                         .putExtra("adaptive", checked)
                 )
+                updateCpsLabel(currentCps())
+                updateAdaptiveHint()
             }
         }
         speedCard.addView(adaptiveSwitch, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(48)
-        ).apply { topMargin = dp(4) })
-        speedCard.addView(TextView(this).apply {
-            text = "Rango manual: 1–30 CPS. En modo adaptativo, el valor elegido es el límite máximo; la aplicación empieza de forma conservadora y ajusta la frecuencia según los callbacks de Android."
-            textSize = 12f
-            setTextColor(0xFFABB6C8.toInt())
-        })
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(52)
+        ).apply { topMargin = dp(10) })
+        adaptiveHint = text("", 11f, MUTED).apply {
+            setLineSpacing(dp(3).toFloat(), 1f)
+        }
+        speedCard.addView(adaptiveHint)
         root.addView(speedCard, cardMargins())
+        updateCpsLabel(currentCps())
+        updateAdaptiveHint()
 
-        val actionCard = card()
-        actionCard.addView(section("Controles"))
+        val controlsCard = card()
+        controlsCard.addView(section("Controles", "Gestiona la sesión"))
         val row1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        row1.addView(actionButton("INICIAR", 0xFF7256D9.toInt()) { sendCommand("start") }, weighted())
-        row1.addView(actionButton("PAUSAR", 0xFF354052.toInt()) { sendCommand("pause") }, weightedWithGap())
-        actionCard.addView(row1)
+        row1.addView(actionButton("INICIAR", PURPLE, 0xFF5640C1.toInt()) {
+            sendCommand("start")
+        }, weighted())
+        row1.addView(actionButton("PAUSAR", 0xFF34415A.toInt(), 0xFF263247.toInt()) {
+            sendCommand("pause")
+        }, weightedWithGap())
+        controlsCard.addView(row1)
         val row2 = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(8), 0, 0)
+            setPadding(0, dp(9), 0, 0)
         }
-        row2.addView(actionButton("REANUDAR", 0xFF354052.toInt()) { sendCommand("resume") }, weighted())
-        row2.addView(actionButton("DETENER", 0xFF813B4A.toInt()) { sendCommand("stop") }, weightedWithGap())
-        actionCard.addView(row2)
-        root.addView(actionCard, cardMargins())
+        row2.addView(actionButton("REANUDAR", 0xFF34415A.toInt(), 0xFF263247.toInt()) {
+            sendCommand("resume")
+        }, weighted())
+        row2.addView(actionButton("DETENER", 0xFF984C60.toInt(), 0xFF71384A.toInt()) {
+            sendCommand("stop")
+        }, weightedWithGap())
+        controlsCard.addView(row2)
+        root.addView(controlsCard, cardMargins())
 
         val overlayCard = card()
-        overlayCard.addView(section("Panel flotante"))
-        overlayCard.addView(TextView(this).apply {
-            text = "Muestra controles compactos y un marcador circular arrastrable para elegir el punto de toque."
-            textSize = 14f
-            setTextColor(0xFFABB6C8.toInt())
-            setPadding(0, dp(7), 0, dp(12))
+        overlayCard.addView(section("Panel flotante", "Controles siempre visibles sobre TikTok"))
+        overlayCard.addView(text(
+            "Mueve el panel y coloca el marcador TAP sobre el punto donde quieras enviar los gestos.",
+            12f, MUTED
+        ).apply { setPadding(0, dp(10), 0, dp(14)) })
+        overlayCard.addView(actionButton("MOSTRAR PANEL FLOTANTE", 0xFF287E8B.toInt(), 0xFF205B78.toInt()) {
+            startOverlay()
         })
-        overlayCard.addView(actionButton("MOSTRAR PANEL FLOTANTE", 0xFF5B55A5.toInt()) { startOverlay() })
         root.addView(overlayCard, cardMargins())
 
         val permissionsCard = card()
-        permissionsCard.addView(section("Permisos necesarios"))
-        permissionsView = TextView(this).apply {
-            textSize = 13f
-            setTextColor(0xFFABB6C8.toInt())
-            setPadding(0, dp(8), 0, dp(12))
+        permissionsCard.addView(section("Permisos", "Necesarios para ejecutar los gestos"))
+        permissionsView = text("", 12f, 0xFFC5CEE0.toInt()).apply {
+            setPadding(0, dp(12), 0, dp(14))
+            setLineSpacing(dp(5).toFloat(), 1f)
         }
         permissionsCard.addView(permissionsView)
-        permissionsCard.addView(actionButton("PERMISO DE VENTANA FLOTANTE", 0xFF354052.toInt()) {
+        permissionsCard.addView(actionButton("PERMISO DE VENTANA FLOTANTE", 0xFF34415A.toInt(), 0xFF263247.toInt()) {
             if (!Settings.canDrawOverlays(this)) {
                 startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
             } else toast("El permiso ya está activo.")
         })
-        permissionsCard.addView(actionButton("CONFIGURAR ACCESIBILIDAD", 0xFF354052.toInt()) {
+        permissionsCard.addView(actionButton("CONFIGURAR ACCESIBILIDAD", 0xFF34415A.toInt(), 0xFF263247.toInt()) {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(8) })
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(9) })
         root.addView(permissionsCard, cardMargins())
 
-        root.addView(TextView(this).apply {
-            text = "Los gestos se envían mediante Accesibilidad de Android y se pausan fuera de TikTok. El contador indica gestos completados por Android, no los taps aceptados por el servidor del juego."
-            textSize = 12f
-            setTextColor(0xFF8792A5.toInt())
-            setPadding(dp(2), dp(4), dp(2), 0)
-        })
-        updateCpsLabel(currentCps())
+        root.addView(text(
+            "Nota: Android informa si completa el gesto. LiveTap no puede verificar si TikTok lo contabilizó como like o punto del minijuego.",
+            10f, 0xFF77839A.toInt()
+        ).apply { setPadding(dp(3), dp(5), dp(3), 0) })
         refreshPermissions()
     }
 
     private fun card() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(16), dp(16), dp(16), dp(16))
-        background = rounded(0xFF202A39.toInt(), dp(18), 0xFF344158.toInt())
+        setPadding(dp(17), dp(17), dp(17), dp(17))
+        background = gradient(0xFF202B40.toInt(), 0xFF182234.toInt(), dp(20), 0xFF34445F.toInt())
+        elevation = dp(2).toFloat()
     }
 
-    private fun section(value: String) = TextView(this).apply {
+    private fun section(title: String, subtitle: String) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        addView(text(title, 16f, WHITE, true))
+        addView(text(subtitle, 11f, MUTED).apply { setPadding(0, dp(4), 0, 0) })
+    }
+
+    private fun text(value: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
         text = value
-        textSize = 16f
-        setTextColor(Color.WHITE)
-        setTypeface(null, android.graphics.Typeface.BOLD)
+        textSize = size
+        setTextColor(color)
+        if (bold) setTypeface(Typeface.DEFAULT, Typeface.BOLD)
     }
 
-    private fun actionButton(label: String, color: Int, click: () -> Unit) =
-        actionButton(label, color, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)), click)
-
-    private fun actionButton(label: String, color: Int, params: LinearLayout.LayoutParams, click: () -> Unit) =
-        TextView(this).apply {
-            text = label
-            gravity = Gravity.CENTER
-            textSize = 13f
-            setTextColor(Color.WHITE)
-            setTypeface(null, android.graphics.Typeface.BOLD)
-            isClickable = true
-            isFocusable = true
-            background = rounded(color, dp(12))
-            layoutParams = params
-            setOnClickListener { click() }
-        }
-
-    private fun weighted() = LinearLayout.LayoutParams(0, dp(48), 1f)
-    private fun weightedWithGap() = LinearLayout.LayoutParams(0, dp(48), 1f).apply { leftMargin = dp(8) }
-    private fun cardMargins() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-        bottomMargin = dp(14)
+    private fun pill(value: String, fill: Int, foreground: Int) = TextView(this).apply {
+        text = value
+        textSize = 9f
+        letterSpacing = 0.08f
+        gravity = Gravity.CENTER
+        setTextColor(foreground)
+        setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+        setPadding(dp(10), dp(6), dp(10), dp(6))
+        background = rounded(fill, dp(20))
     }
+
+    private fun actionButton(label: String, start: Int, end: Int, click: () -> Unit) =
+        actionButton(label, start, end, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(49)), click)
+
+    private fun actionButton(
+        label: String,
+        start: Int,
+        end: Int,
+        params: LinearLayout.LayoutParams,
+        click: () -> Unit
+    ) = TextView(this).apply {
+        text = label
+        gravity = Gravity.CENTER
+        textSize = 11f
+        letterSpacing = 0.04f
+        setTextColor(WHITE)
+        setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+        isClickable = true
+        isFocusable = true
+        background = gradient(start, end, dp(13))
+        elevation = dp(2).toFloat()
+        layoutParams = params
+        setOnClickListener { click() }
+    }
+
+    private fun weighted() = LinearLayout.LayoutParams(0, dp(49), 1f)
+    private fun weightedWithGap() = LinearLayout.LayoutParams(0, dp(49), 1f).apply { leftMargin = dp(9) }
+    private fun cardMargins() = LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+    ).apply { bottomMargin = dp(14) }
 
     private fun refreshPermissions() {
-        val overlay = if (Settings.canDrawOverlays(this)) "✓ Ventana flotante activa" else "○ Falta permiso de ventana flotante"
-        val accessibility = if (isAccessibilityEnabled()) "✓ Accesibilidad activa" else "○ Falta activar LiveTap en Accesibilidad"
+        val overlay = if (Settings.canDrawOverlays(this)) "● Ventana flotante activa" else "○ Falta permiso de ventana flotante"
+        val accessibility = if (isAccessibilityEnabled()) "● Accesibilidad activa" else "○ Falta activar LiveTap en Accesibilidad"
         permissionsView.text = "$overlay\n$accessibility"
+        permissionsView.setTextColor(if (Settings.canDrawOverlays(this) && isAccessibilityEnabled()) GREEN else AMBER)
     }
 
     private fun isAccessibilityEnabled(): Boolean {
@@ -293,9 +377,18 @@ class MainActivity : Activity() {
     private fun updateCpsLabel(cps: Int) {
         val adaptive = prefs.getBoolean("adaptive_enabled", false)
         cpsView.text = if (adaptive) {
-            "$cps CPS máx. · modo adaptativo"
+            "AUTO  ·  tope ${minOf(cps, AdaptiveRateController.MAX_ADAPTIVE_CPS)} CPS"
         } else {
-            "$cps CPS  ·  intervalo teórico " + (1000 / cps) + " ms"
+            "$cps CPS  ·  intervalo teórico ${1000 / cps} ms"
+        }
+    }
+
+    private fun updateAdaptiveHint() {
+        val adaptive = prefs.getBoolean("adaptive_enabled", false)
+        adaptiveHint.text = when {
+            adaptive -> "Inicia en hasta 8 CPS y sube 1 CPS cada 5 segundos si Android reporta callbacks saludables. Límite automático: 20 CPS."
+            currentCps() > 20 -> "En tus pruebas, por encima de 20 CPS los toques dejan de reflejarse de forma continua. El modo manual conserva el valor elegido."
+            else -> "El modo automático ajusta la frecuencia según los tiempos de respuesta de Android; no puede comprobar los likes registrados por TikTok."
         }
     }
 
@@ -307,6 +400,7 @@ class MainActivity : Activity() {
                 .putExtra("cps", cps)
                 .putExtra("adaptive", prefs.getBoolean("adaptive_enabled", false))
         )
+        updateAdaptiveHint()
     }
 
     private fun sendCommand(command: String) {
@@ -341,12 +435,29 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun rounded(fill: Int, radius: Int, stroke: Int = fill) = GradientDrawable().apply {
+    private fun gradient(start: Int, end: Int, radius: Int, stroke: Int? = null) = GradientDrawable(
+        GradientDrawable.Orientation.TL_BR, intArrayOf(start, end)
+    ).apply {
+        cornerRadius = radius.toFloat()
+        if (stroke != null) setStroke(dp(1), stroke)
+    }
+
+    private fun rounded(fill: Int, radius: Int) = GradientDrawable().apply {
         setColor(fill)
         cornerRadius = radius.toFloat()
-        setStroke(dp(1), stroke)
     }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+
+    companion object {
+        private val BG = 0xFF0D1320.toInt()
+        private val WHITE = Color.WHITE
+        private val MUTED = 0xFFA2AEC2.toInt()
+        private val PURPLE = 0xFF7660E8.toInt()
+        private val PURPLE_LIGHT = 0xFFCCBEFF.toInt()
+        private val CYAN = 0xFF76DCE5.toInt()
+        private val GREEN = 0xFF75D6B3.toInt()
+        private val AMBER = 0xFFFFC66E.toInt()
+    }
 }
