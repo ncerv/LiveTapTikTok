@@ -304,10 +304,10 @@ class MainActivity : Activity() {
         val topMetrics = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val completedCell = metricCell("GESTOS OK", "0")
         completedMetric = completedCell.second
-        topMetrics.addView(completedCell.first, halfWidth(0))
+        topMetrics.addView(completedCell.first, halfWidth(ViewGroup.LayoutParams.WRAP_CONTENT))
         val rateCell = metricCell("CPS EFECTIVOS", "0.0")
         rateMetric = rateCell.second
-        topMetrics.addView(rateCell.first, halfWidth(0, dp(8)))
+        topMetrics.addView(rateCell.first, halfWidth(ViewGroup.LayoutParams.WRAP_CONTENT, dp(8)))
         metricGrid.addView(topMetrics)
         metricGrid.addView(divider(), LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, dp(1)
@@ -315,10 +315,10 @@ class MainActivity : Activity() {
         val bottomMetrics = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val callbackCell = metricCell("CALLBACK MEDIO", "0 ms")
         callbackMetric = callbackCell.second
-        bottomMetrics.addView(callbackCell.first, halfWidth(0))
+        bottomMetrics.addView(callbackCell.first, halfWidth(ViewGroup.LayoutParams.WRAP_CONTENT))
         val gapCell = metricCell("MAYOR HUECO", "0 ms")
         gapMetric = gapCell.second
-        bottomMetrics.addView(gapCell.first, halfWidth(0, dp(8)))
+        bottomMetrics.addView(gapCell.first, halfWidth(ViewGroup.LayoutParams.WRAP_CONTENT, dp(8)))
         metricGrid.addView(bottomMetrics)
         diagnostics.addView(metricGrid, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
