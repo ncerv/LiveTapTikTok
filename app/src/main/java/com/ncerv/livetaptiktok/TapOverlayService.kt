@@ -320,8 +320,8 @@ class TapOverlayService : Service() {
             text = "TAP"
             textSize = 11f
             gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(0xFF191631.toInt())
+            setTypeface(android.graphics.Typeface.create("monospace", android.graphics.Typeface.BOLD))
             background = PixelArtDrawable(
                 0xFF50DDF5.toInt(),
                 0xFFFFD45A.toInt(),
@@ -569,7 +569,7 @@ class TapOverlayService : Service() {
         textSize = 9f
         letterSpacing = 0.02f
         setTextColor(if (Color.luminance(color) >= 0.40f) 0xFF191631.toInt() else 0xFFFFF2D8.toInt())
-        typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+        typeface = android.graphics.Typeface.create("monospace", android.graphics.Typeface.BOLD)
         isClickable = true
         isFocusable = true
         minWidth = width
