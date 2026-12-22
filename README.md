@@ -1,9 +1,8 @@
 # LiveTap TikTok
 
 ## 1.4.1 — foreground stability, diagnostics and compact premium UI
-- Restored event-driven foreground detection using Android window-state/window-change package events, matching the 1.2.2 behavior that was previously working for the user.
+- Restored the foreground-detection flow used in 1.2.2: window events are debounced, the active root package is checked, and a 500 ms retry is used while TikTok is unresolved.
 - Restored the 1.2.2 foreground flow: Android window-state, windows-changed and window-content-changed events are coalesced into active-root package checks; while TikTok is not resolved, the service retries every 500 ms.
-- Removed the window-content-changed event subscription to reduce noisy accessibility events.
 - The service now publishes one UI state update after the gesture callback instead of one after dispatch acceptance and another after completion.
 - Added rolling callback spacing measurements: average interval and maximum interval between Android gesture-completion callbacks in the last five seconds. These show whether pauses occur in Android's dispatch pipeline.
 - Replaced the main screen with a restrained graphite/ivory interface, monospaced timing values, thin dividers and a single acid-green action accent. Removed the previous gradients, glow and decorative pills.
