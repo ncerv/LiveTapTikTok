@@ -104,7 +104,7 @@ class MainActivity : Activity() {
 
         if (::statusView.isInitialized) {
             val state = when (prefs.getString("session_state", "STOPPED")) {
-                "RUNNING" -> "ESPERANDO TIKTOK"
+                "RUNNING" -> "ACTIVO GLOBAL"
                 "PAUSED" -> "PAUSADO"
                 else -> "DETENIDO"
             }
@@ -137,7 +137,7 @@ class MainActivity : Activity() {
             letterSpacing = 0.02f
             setTextColor(INK)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            background = solid(ACID, dp(8))
+            background = pixel(ACID, YELLOW, ORANGE)
         }
         masthead.addView(monogram, LinearLayout.LayoutParams(dp(38), dp(34)))
 
@@ -145,13 +145,13 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(11), 0, 0, 0)
         }
-        brand.addView(text("LIVE / TAP", 13f, PAPER, true).apply { letterSpacing = 0.10f })
-        brand.addView(text("TOUCH CONTROL SYSTEM", 8f, MUTED, true).apply {
+        brand.addView(text("PIXEL / TAP", 13f, PAPER, true).apply { letterSpacing = 0.08f })
+        brand.addView(text("ARCADE TOUCH ENGINE", 8f, MUTED, true).apply {
             letterSpacing = 0.12f
             setPadding(0, dp(2), 0, 0)
         })
         masthead.addView(brand, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        masthead.addView(text("01  /  1.4.1", 9f, MUTED, true).apply {
+        masthead.addView(text("BUILD 1.5.0", 9f, MUTED, true).apply {
             typeface = Typeface.MONOSPACE
         })
         root.addView(masthead)
@@ -160,9 +160,9 @@ class MainActivity : Activity() {
             ViewGroup.LayoutParams.MATCH_PARENT, dp(1)
         ).apply { topMargin = dp(17); bottomMargin = dp(22) })
 
-        root.addView(text("SESSION CONTROL", 9f, ACID, true).apply { letterSpacing = 0.16f })
+        root.addView(text("PLAYER 01  //  GLOBAL MODE", 9f, CYAN, true).apply { letterSpacing = 0.10f })
         root.addView(text("Control de\nsesión.", 31f, PAPER, false).apply {
-            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+            typeface = Typeface.create("monospace", Typeface.BOLD)
             setLineSpacing(dp(-2).toFloat(), 1f)
             setPadding(0, dp(6), 0, dp(15))
         })
@@ -172,16 +172,16 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(13), dp(11), dp(13), dp(11))
-            background = outlined(SURFACE, dp(10), HAIRLINE)
+            background = pixel(SURFACE, CYAN, PURPLE)
         }
-        statusDot = View(this).apply { background = circle(MUTED) }
+        statusDot = View(this).apply { background = pixel(MUTED, MUTED, PURPLE) }
         statusStrip.addView(statusDot, LinearLayout.LayoutParams(dp(7), dp(7)))
         statusView = text("DETENIDO", 11f, PAPER, true).apply {
             letterSpacing = 0.09f
             setPadding(dp(9), 0, 0, 0)
         }
         statusStrip.addView(statusView, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        statusStrip.addView(text("ANDROID ACCESSIBILITY", 8f, MUTED, true).apply {
+        statusStrip.addView(text("GLOBAL TAP MODE", 8f, MUTED, true).apply {
             letterSpacing = 0.05f
         })
         root.addView(statusStrip)
@@ -195,7 +195,7 @@ class MainActivity : Activity() {
             setPadding(0, dp(15), 0, dp(1))
         }
         cpsView = text("", 42f, PAPER, false).apply {
-            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+            typeface = Typeface.create("monospace", Typeface.BOLD)
             includeFontPadding = false
         }
         numberRow.addView(cpsView, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -211,9 +211,9 @@ class MainActivity : Activity() {
             max = 29
             progress = currentCps() - 1
             if (Build.VERSION.SDK_INT >= 21) {
-                progressTintList = ColorStateList.valueOf(ACID)
-                thumbTintList = ColorStateList.valueOf(PAPER)
-                progressBackgroundTintList = ColorStateList.valueOf(0xFF424A43.toInt())
+                progressTintList = ColorStateList.valueOf(CYAN)
+                thumbTintList = ColorStateList.valueOf(YELLOW)
+                progressBackgroundTintList = ColorStateList.valueOf(PURPLE)
             }
             setPadding(0, 0, 0, 0)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -289,9 +289,9 @@ class MainActivity : Activity() {
         val actionRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
         }
-        actionRow.addView(actionButton("PAUSAR", SURFACE_2, PAPER) { sendCommand("pause") }, halfWidth(dp(42)))
-        actionRow.addView(actionButton("REANUDAR", SURFACE_2, PAPER) { sendCommand("resume") }, halfWidth(dp(42), dp(7)))
-        actionRow.addView(actionButton("DETENER", SURFACE_2, MUTED) { sendCommand("stop") }, halfWidth(dp(42), dp(7)))
+        actionRow.addView(actionButton("PAUSAR", YELLOW, INK) { sendCommand("pause") }, halfWidth(dp(42)))
+        actionRow.addView(actionButton("REANUDAR", GREEN, INK) { sendCommand("resume") }, halfWidth(dp(42), dp(7)))
+        actionRow.addView(actionButton("DETENER", MAGENTA, INK) { sendCommand("stop") }, halfWidth(dp(42), dp(7)))
         actions.addView(actionRow, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, dp(42)
         ).apply { topMargin = dp(7) })
@@ -333,10 +333,10 @@ class MainActivity : Activity() {
         val tools = panel()
         tools.addView(sectionLabel("04", "HERRAMIENTAS"))
         tools.addView(text(
-            "Panel flotante compacto para usar los controles sin salir del LIVE.",
+            "Modo global: los toques se envían en cualquier app mientras la sesión esté activa. Pausa antes de usar el teléfono normalmente.",
             10f, MUTED
         ).apply { setPadding(0, dp(7), 0, dp(12)) })
-        tools.addView(actionButton("ABRIR PANEL FLOTANTE", SURFACE_2, PAPER) { startOverlay() })
+        tools.addView(actionButton("ABRIR PANEL FLOTANTE", MAGENTA, INK) { startOverlay() })
         permissionsView = text("", 9f, MUTED).apply {
             setLineSpacing(dp(4).toFloat(), 1f)
             setPadding(0, dp(13), 0, dp(8))
@@ -353,7 +353,7 @@ class MainActivity : Activity() {
         root.addView(tools)
 
         root.addView(text(
-            "LIVETAP  /  TOUCH CONTROL",
+            "LIVETAP  /  PIXEL ARCADE",
             8f, 0xFF606A61.toInt(), true
         ).apply {
             letterSpacing = 0.14f
@@ -366,19 +366,19 @@ class MainActivity : Activity() {
     private fun renderStatus(state: String) {
         statusView.text = state
         val color = when (state) {
-            "ACTIVO" -> ACID
-            "ESPERANDO TIKTOK" -> 0xFFE0B46B.toInt()
+            "ACTIVO GLOBAL" -> GREEN
+            "MODO GLOBAL" -> CYAN
             "PAUSADO" -> 0xFFE0B46B.toInt()
             else -> MUTED
         }
-        statusView.setTextColor(if (state == "ACTIVO") ACID else PAPER)
+        statusView.setTextColor(if (state == "ACTIVO GLOBAL") GREEN else PAPER)
         statusDot.background = circle(color)
     }
 
     private fun sectionLabel(index: String, title: String) = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        addView(text(index, 9f, ACID, true).apply { typeface = Typeface.MONOSPACE })
+        addView(text(index, 9f, sectionAccent(index), true).apply { typeface = Typeface.MONOSPACE })
         addView(text(title, 10f, MUTED, true).apply {
             letterSpacing = 0.11f
             setPadding(dp(10), 0, 0, 0)
@@ -399,7 +399,7 @@ class MainActivity : Activity() {
     private fun panel() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(15), dp(15), dp(15), dp(15))
-        background = outlined(SURFACE, dp(13), HAIRLINE)
+        background = pixel(SURFACE, CYAN, PURPLE)
     }
 
     private fun text(value: String, size: Float, color: Int, bold: Boolean = false) =
@@ -421,27 +421,35 @@ class MainActivity : Activity() {
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             isClickable = true
             isFocusable = true
-            background = outlined(fill, dp(8), if (fill == ACID) ACID else HAIRLINE)
+            background = pixel(fill, pixelEdge(fill), PURPLE)
             setOnClickListener { click() }
         }
 
     private fun divider() = View(this).apply { setBackgroundColor(HAIRLINE) }
 
-    private fun circle(color: Int) = GradientDrawable().apply {
-        shape = GradientDrawable.OVAL
-        setColor(color)
+    private fun pixel(fill: Int, edge: Int, shadow: Int) =
+        PixelArtDrawable(fill, edge, shadow, dp(3))
+
+    private fun pixelEdge(fill: Int) = when (fill) {
+        CYAN -> YELLOW
+        MAGENTA -> ORANGE
+        YELLOW -> ORANGE
+        GREEN -> CYAN
+        ACID -> YELLOW
+        else -> HAIRLINE
     }
 
-    private fun solid(color: Int, radius: Int) = GradientDrawable().apply {
-        setColor(color)
-        cornerRadius = radius.toFloat()
+    private fun sectionAccent(index: String) = when (index) {
+        "01" -> CYAN
+        "02" -> MAGENTA
+        "03" -> YELLOW
+        "04" -> GREEN
+        else -> ORANGE
     }
 
-    private fun outlined(color: Int, radius: Int, stroke: Int) = GradientDrawable().apply {
-        setColor(color)
-        cornerRadius = radius.toFloat()
-        setStroke(dp(1), stroke)
-    }
+    private fun solid(color: Int, radius: Int) = pixel(color, pixelEdge(color), PURPLE)
+
+    private fun outlined(color: Int, radius: Int, stroke: Int) = pixel(color, stroke, PURPLE)
 
     private fun fullWidth(height: Int) =
         LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, height)
@@ -474,7 +482,7 @@ class MainActivity : Activity() {
         val adaptive = prefs.getBoolean("adaptive_enabled", false)
         cpsView.text = if (adaptive) "AUTO" else cps.toString()
         cpsDetailView.text = if (adaptive) {
-            "Límite automático: ${minOf(cps, AdaptiveRateController.MAX_ADAPTIVE_CPS)} CPS"
+            "Límite automático: ${minOf(cps, RustTapEngine.MAX_ADAPTIVE_CPS)} CPS"
         } else {
             "Un toque cada ${1000 / cps} ms · ajuste manual"
         }
@@ -483,9 +491,9 @@ class MainActivity : Activity() {
     private fun updateAdaptiveHint() {
         val adaptive = prefs.getBoolean("adaptive_enabled", false)
         adaptiveHint.text = when {
-            adaptive -> "Empieza en hasta 8 CPS. Aumenta en ventanas saludables de 5 s; máximo 20 CPS."
-            currentCps() > 20 -> "Has elegido más de 20 CPS. Android puede completar gestos sin que TikTok confirme cada uno."
-            else -> "La respuesta de Android no confirma que TikTok haya contado cada toque."
+            adaptive -> "Ajuste automático gestionado por Rust. Tope de seguridad: 20 CPS."
+            currentCps() > 20 -> "Velocidad manual alta. Los toques actúan en cualquier app mientras esté activa la sesión."
+            else -> "MODO GLOBAL: cada toque va a la app situada debajo del marcador."
         }
     }
 
@@ -540,13 +548,19 @@ class MainActivity : Activity() {
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
 
     companion object {
-        private val BG = 0xFF101310.toInt()
-        private val SURFACE = 0xFF171B17.toInt()
-        private val SURFACE_2 = 0xFF202620.toInt()
-        private val PAPER = 0xFFE9EDE4.toInt()
-        private val INK = 0xFF151913.toInt()
-        private val MUTED = 0xFF96A091.toInt()
-        private val HAIRLINE = 0xFF303930.toInt()
-        private val ACID = 0xFFC7F36B.toInt()
+        private val BG = 0xFF15142E.toInt()
+        private val SURFACE = 0xFF211F48.toInt()
+        private val SURFACE_2 = 0xFF302D63.toInt()
+        private val PAPER = 0xFFFFF2D8.toInt()
+        private val INK = 0xFF191631.toInt()
+        private val MUTED = 0xFFA9A4D5.toInt()
+        private val HAIRLINE = 0xFF55518B.toInt()
+        private val ACID = 0xFF50DDF5.toInt()
+        private val CYAN = 0xFF50DDF5.toInt()
+        private val MAGENTA = 0xFFFF62C7.toInt()
+        private val YELLOW = 0xFFFFD45A.toInt()
+        private val ORANGE = 0xFFFF9252.toInt()
+        private val GREEN = 0xFF85F28D.toInt()
+        private val PURPLE = 0xFF403A86.toInt()
     }
 }
