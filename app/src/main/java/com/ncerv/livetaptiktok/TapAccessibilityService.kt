@@ -19,6 +19,8 @@ class TapAccessibilityService : AccessibilityService() {
         const val ACTION_CONTROL = "com.ncerv.livetaptiktok.CONTROL"
         const val ACTION_CONFIG = "com.ncerv.livetaptiktok.CONFIG"
         const val ACTION_STATE = "com.ncerv.livetaptiktok.STATE"
+        private const val FOREGROUND_REFRESH_DELAY_MS = 120L
+        private const val FOREGROUND_RETRY_MS = 500L
     }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -38,6 +40,13 @@ class TapAccessibilityService : AccessibilityService() {
     private var receiverRegistered = false
 
     private val tapTask = Runnable { dispatchNextTap() }
+    private val foregroundRefreshTask = Runnable { refreshForegroundState() }
+    private val foregroundRetryTask = Runnable {
+        if (sessionState == "RUNNING" && accessibilityReady && !tiktokForeground) {
+            // refreshForegroundState() schedules exactly one next retry if still waiting.
+            refreshForegroundState()
+        }
+    }
     private val statsRefreshTask = object : Runnable {
         override fun run() {
             if (sessionState == "RUNNING" && accessibilityReady) {
@@ -109,8 +118,9 @@ class TapAccessibilityService : AccessibilityService() {
             if (adaptiveEnabled) initializeAdaptiveController()
         }
         publishState()
-        refreshForegroundState()
+        requestForegroundRefresh(0L)
         if (sessionState == "RUNNING") {
+            scheduleForegroundRetry()
             handler.removeCallbacks(statsRefreshTask)
             handler.postDelayed(statsRefreshTask, 1_000L)
         }
@@ -128,7 +138,8 @@ class TapAccessibilityService : AccessibilityService() {
                 nextTapDue = SystemClock.uptimeMillis() + 120L
                 prefs.edit().putString("session_state", sessionState).apply()
                 handler.removeCallbacks(tapTask)
-                refreshForegroundState()
+                requestForegroundRefresh(0L)
+                scheduleForegroundRetry()
                 handler.removeCallbacks(statsRefreshTask)
                 handler.postDelayed(statsRefreshTask, 1_000L)
             }
@@ -136,6 +147,8 @@ class TapAccessibilityService : AccessibilityService() {
                 sessionState = "PAUSED"
                 prefs.edit().putString("session_state", sessionState).apply()
                 handler.removeCallbacks(tapTask)
+                handler.removeCallbacks(foregroundRetryTask)
+                handler.removeCallbacks(foregroundRefreshTask)
                 handler.removeCallbacks(statsRefreshTask)
                 nextTapDue = 0L
             }
@@ -145,7 +158,8 @@ class TapAccessibilityService : AccessibilityService() {
                 prefs.edit().putString("session_state", sessionState).apply()
                 nextTapDue = SystemClock.uptimeMillis()
                 handler.removeCallbacks(tapTask)
-                refreshForegroundState()
+                requestForegroundRefresh(0L)
+                scheduleForegroundRetry()
                 handler.removeCallbacks(statsRefreshTask)
                 handler.postDelayed(statsRefreshTask, 1_000L)
             }
@@ -154,10 +168,12 @@ class TapAccessibilityService : AccessibilityService() {
                 adaptiveController = null
                 prefs.edit().putString("session_state", sessionState).apply()
                 handler.removeCallbacks(tapTask)
+                handler.removeCallbacks(foregroundRetryTask)
+                handler.removeCallbacks(foregroundRefreshTask)
                 handler.removeCallbacks(statsRefreshTask)
                 nextTapDue = 0L
             }
-            "refresh" -> refreshForegroundState()
+            "refresh" -> requestForegroundRefresh(0L)
         }
         publishState()
     }
@@ -203,47 +219,67 @@ class TapAccessibilityService : AccessibilityService() {
         }
     }
 
-    /**
-     * Use the foreground package reported by Android window events. Avoid polling
-     * rootInActiveWindow on content-change events: transient overlay roots can
-     * otherwise be mistaken for an app switch and interrupt the tap scheduler.
-     */
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
-        if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
-            event.eventType != AccessibilityEvent.TYPE_WINDOWS_CHANGED
-        ) return
 
-        val observedPackage = event.packageName?.toString() ?: return
-        if (observedPackage == packageName) return
-        applyForegroundState(TikTokPackageMatcher.isTikTok(observedPackage))
+        when (event.eventType) {
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
+                val eventPackage = event.packageName?.toString()
+                // State-change events identify an app switch. Ignore our non-focusable overlay.
+                if (!eventPackage.isNullOrBlank() && eventPackage != packageName) {
+                    applyForegroundState(TikTokPackageMatcher.isTikTok(eventPackage))
+                }
+                requestForegroundRefresh(FOREGROUND_REFRESH_DELAY_MS)
+            }
+
+            AccessibilityEvent.TYPE_WINDOWS_CHANGED,
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> {
+                // Coalesce child/overlay window events and inspect only the active root package.
+                requestForegroundRefresh(FOREGROUND_REFRESH_DELAY_MS)
+            }
+        }
     }
 
-    /**
-     * A single root-package snapshot at connect/start only; this is not a polling loop.
-     */
-    private fun refreshForegroundState() {
+    private fun requestForegroundRefresh(delayMs: Long) {
         if (!accessibilityReady) return
-        val root = try { rootInActiveWindow } catch (_: Exception) { null }
-        if (root == null) {
-            if (tiktokForeground && sessionState == "RUNNING") scheduleNextTap()
-            return
-        }
-        val activePackage = try {
-            root.packageName?.toString()
+        handler.removeCallbacks(foregroundRefreshTask)
+        handler.postDelayed(foregroundRefreshTask, delayMs.coerceAtLeast(0L))
+    }
+
+    private fun scheduleForegroundRetry() {
+        if (sessionState != "RUNNING" || !accessibilityReady || tiktokForeground) return
+        handler.removeCallbacks(foregroundRetryTask)
+        handler.postDelayed(foregroundRetryTask, FOREGROUND_RETRY_MS)
+    }
+
+    private fun readActiveWindowPackage(): String? {
+        val root = try {
+            rootInActiveWindow
+        } catch (_: Exception) {
+            null
+        } ?: return null
+
+        return try {
+            root.packageName?.toString()?.takeIf { it.isNotBlank() }
         } catch (_: Exception) {
             null
         } finally {
             @Suppress("DEPRECATION")
             root.recycle()
         }
+    }
 
-        // A non-focusable LiveTap overlay must not erase a previously observed TikTok state.
-        if (activePackage.isNullOrBlank() || activePackage == packageName) {
-            if (tiktokForeground && sessionState == "RUNNING") scheduleNextTap()
-            return
+    private fun refreshForegroundState() {
+        if (!accessibilityReady) return
+
+        val activePackage = readActiveWindowPackage()
+        if (activePackage != null) {
+            applyForegroundState(TikTokPackageMatcher.isTikTok(activePackage))
         }
-        applyForegroundState(TikTokPackageMatcher.isTikTok(activePackage))
+
+        if (sessionState == "RUNNING" && !tiktokForeground) {
+            scheduleForegroundRetry()
+        }
     }
 
     private fun applyForegroundState(isTikTok: Boolean) {
@@ -251,6 +287,7 @@ class TapAccessibilityService : AccessibilityService() {
         tiktokForeground = isTikTok
 
         if (isTikTok) {
+            handler.removeCallbacks(foregroundRetryTask)
             if (sessionState == "RUNNING" && accessibilityReady) {
                 if (nextTapDue == 0L) nextTapDue = SystemClock.uptimeMillis()
                 scheduleNextTap()
@@ -258,6 +295,7 @@ class TapAccessibilityService : AccessibilityService() {
         } else {
             handler.removeCallbacks(tapTask)
             nextTapDue = 0L
+            if (sessionState == "RUNNING" && accessibilityReady) scheduleForegroundRetry()
         }
 
         if (changed) publishState()
@@ -373,6 +411,8 @@ class TapAccessibilityService : AccessibilityService() {
         gestureInFlight = false
         nextTapDue = 0L
         handler.removeCallbacks(tapTask)
+        handler.removeCallbacks(foregroundRefreshTask)
+        handler.removeCallbacks(foregroundRetryTask)
         handler.removeCallbacks(statsRefreshTask)
         prefs.edit().putBoolean("accessibility_connected", false).apply()
         publishState()
@@ -386,7 +426,8 @@ class TapAccessibilityService : AccessibilityService() {
         nextTapDue = 0L
         publishState()
         if (sessionState == "RUNNING" && accessibilityReady) {
-            handler.postDelayed({ refreshForegroundState() }, 250L)
+            requestForegroundRefresh(FOREGROUND_RETRY_MS)
+            scheduleForegroundRetry()
         }
     }
 
@@ -402,6 +443,8 @@ class TapAccessibilityService : AccessibilityService() {
     override fun onDestroy() {
         markAccessibilityUnavailable()
         handler.removeCallbacks(tapTask)
+        handler.removeCallbacks(foregroundRefreshTask)
+        handler.removeCallbacks(foregroundRetryTask)
         handler.removeCallbacks(statsRefreshTask)
         if (receiverRegistered) {
             try { unregisterReceiver(commandReceiver) } catch (_: Exception) { }
