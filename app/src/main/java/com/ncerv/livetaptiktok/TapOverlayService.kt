@@ -144,7 +144,7 @@ class TapOverlayService : Service() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(6), dp(6), dp(6), dp(6))
-            background = rounded(0xEE151A15.toInt(), dp(13), 0xFF394238.toInt())
+            background = rounded(0xEE211F48.toInt(), dp(13), 0xFF50DDF5.toInt())
         }
 
         val header = LinearLayout(this).apply {
@@ -155,7 +155,7 @@ class TapOverlayService : Service() {
             text = "LT"
             textSize = 10f
             gravity = Gravity.CENTER
-            setTextColor(0xFFC7F36B.toInt())
+            setTextColor(0xFF50DDF5.toInt())
             setTypeface(null, android.graphics.Typeface.BOLD)
             letterSpacing = 0.08f
         }
@@ -166,7 +166,7 @@ class TapOverlayService : Service() {
         }
         header.addView(compactRunButton)
 
-        minimizeButton = makeButton("+", 0xFF29312A.toInt(), dp(23), dp(27)).apply {
+        minimizeButton = makeButton("+", 0xFF302D63.toInt(), dp(23), dp(27)).apply {
             setOnClickListener { setPanelExpanded(!panelExpanded) }
         }
         header.addView(minimizeButton, LinearLayout.LayoutParams(dp(23), dp(27)).apply {
@@ -220,7 +220,7 @@ class TapOverlayService : Service() {
             text = "DETENIDO"
             textSize = 8f
             gravity = Gravity.CENTER
-            setTextColor(0xFF96A091.toInt())
+            setTextColor(0xFFA9A4D5.toInt())
             letterSpacing = 0.06f
             setSingleLine(true)
             setPadding(0, dp(3), 0, dp(5))
@@ -266,7 +266,7 @@ class TapOverlayService : Service() {
         controlRow.addView(makeButton("PAUSA", 0xFF29312A.toInt(), 0, dp(27)).apply {
             setOnClickListener { sendCommand("pause") }
         }, LinearLayout.LayoutParams(0, dp(27), 1f))
-        controlRow.addView(makeButton("STOP", 0xFF392A29.toInt(), 0, dp(27)).apply {
+        controlRow.addView(makeButton("STOP", 0xFFFF62C7.toInt(), 0, dp(27)).apply {
             setOnClickListener { sendCommand("stop") }
         }, LinearLayout.LayoutParams(0, dp(27), 1f).apply { leftMargin = dp(4) })
         expandedContent?.addView(controlRow, fullWidth(dp(27)).apply { topMargin = dp(4) })
@@ -324,8 +324,8 @@ class TapOverlayService : Service() {
             setTypeface(null, android.graphics.Typeface.BOLD)
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(0xD97863E8.toInt())
-                setStroke(dp(2), Color.WHITE)
+                setColor(0xFF50DDF5.toInt())
+                setStroke(dp(2), 0xFFFFD45A.toInt())
             }
             elevation = dp(8).toFloat()
             contentDescription = "Punto de toque; arrástralo cuando el autoclicker esté pausado"
@@ -505,7 +505,7 @@ class TapOverlayService : Service() {
     private fun updateCps(cps: Int, activeCps: Int = lastActiveCps.takeIf { it > 0 } ?: cps) {
         lastActiveCps = activeCps.coerceIn(1, 30)
         cpsLabel?.text = if (prefs.getBoolean("adaptive_enabled", false)) {
-            "AUTO $lastActiveCps/${min(cps, AdaptiveRateController.MAX_ADAPTIVE_CPS)}"
+            "AUTO $lastActiveCps/${min(cps, RustTapEngine.MAX_ADAPTIVE_CPS)}"
         } else {
             "$cps CPS"
         }
@@ -530,16 +530,15 @@ class TapOverlayService : Service() {
         adaptive: Boolean
     ) {
         stateLabel?.text = when (state) {
-            "ESPERANDO TIKTOK" -> "ESPERANDO TIKTOK"
-            "ACTIVO" -> "ACTIVO"
+            "ACTIVO GLOBAL" -> "GLOBAL / ACTIVO"
             "PAUSADO" -> "PAUSADO"
             "DETENIDO" -> "DETENIDO"
             else -> "ACCESIBILIDAD OFF"
         }
         val stateColor = when (state) {
-            "ACTIVO" -> 0xFFC7F36B.toInt()
-            "PAUSADO", "ESPERANDO TIKTOK" -> 0xFFE0B46B.toInt()
-            else -> 0xFF96A091.toInt()
+            "ACTIVO GLOBAL" -> 0xFF85F28D.toInt()
+            "PAUSADO" -> 0xFFFFD45A.toInt()
+            else -> 0xFFA9A4D5.toInt()
         }
         stateLabel?.setTextColor(stateColor)
         statsLabel?.text = String.format(
@@ -556,11 +555,11 @@ class TapOverlayService : Service() {
         }
         startButton?.text = when (state) {
             "PAUSADO" -> "REANUDAR"
-            "ACTIVO", "ESPERANDO TIKTOK" -> "PAUSAR"
+            "ACTIVO GLOBAL" -> "PAUSAR"
             else -> "INICIAR"
         }
-        compactRunButton?.text = if (state == "ACTIVO" || state == "ESPERANDO TIKTOK") "Ⅱ" else "▶"
-        setMarkerPassThrough(state == "ACTIVO" || state == "ESPERANDO TIKTOK")
+        compactRunButton?.text = if (state == "ACTIVO GLOBAL") "Ⅱ" else "▶"
+        setMarkerPassThrough(state == "ACTIVO GLOBAL")
     }
 
     private fun makeButton(label: String, color: Int, width: Int, height: Int) = TextView(this).apply {
@@ -568,7 +567,7 @@ class TapOverlayService : Service() {
         gravity = Gravity.CENTER
         textSize = 9f
         letterSpacing = 0.02f
-        setTextColor(if (color == 0xFFC7F36B.toInt()) 0xFF151913.toInt() else 0xFFE9EDE4.toInt())
+        setTextColor(if (Color.luminance(color) >= 0.40f) 0xFF191631.toInt() else 0xFFFFF2D8.toInt())
         typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
         isClickable = true
         isFocusable = true
@@ -607,11 +606,8 @@ class TapOverlayService : Service() {
         prefs.edit().putInt("panel_x", panelParams.x).putInt("panel_y", panelParams.y).apply()
     }
 
-    private fun rounded(fill: Int, radius: Int, stroke: Int = fill) = GradientDrawable().apply {
-        setColor(fill)
-        cornerRadius = radius.toFloat()
-        setStroke(dp(1), stroke)
-    }
+    private fun rounded(fill: Int, radius: Int, stroke: Int = fill) =
+        PixelArtDrawable(fill, stroke, 0xFF191631.toInt(), dp(3))
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
 
