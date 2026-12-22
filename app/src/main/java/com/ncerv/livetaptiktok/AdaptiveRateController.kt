@@ -3,11 +3,9 @@ package com.ncerv.livetaptiktok
 import kotlin.math.ceil
 
 /**
- * Conservative adaptive CPS controller.
- *
- * The user-selected CPS remains the ceiling. It starts at up to 5 CPS, raises by
- * one only after two healthy measurement windows, and drops by two on a failure
- * or when callback latency approaches the requested period.
+ * Adaptive CPS is deliberately limited to 20 based on the user's observed
+ * recognition drop above that rate. Android callbacks are the only signal
+ * available here; this controller cannot verify TikTok-side like registration.
  */
 class AdaptiveRateController(
     initialCps: Int,
@@ -17,20 +15,21 @@ class AdaptiveRateController(
 ) {
     companion object {
         private const val WINDOW_MS = 5_000L
+        const val MAX_ADAPTIVE_CPS = 20
     }
 
-    var currentCps: Int = initialCps.coerceIn(1, ceilingCps.coerceIn(1, 30))
+    var currentCps: Int = initialCps.coerceIn(
+        1, ceilingCps.coerceIn(1, MAX_ADAPTIVE_CPS)
+    )
         private set
 
-    private var ceiling = ceilingCps.coerceIn(1, 30)
+    private var ceiling = ceilingCps.coerceIn(1, MAX_ADAPTIVE_CPS)
     private var windowStartedAtMs = startedAtMs
     private var baselineSnapshot = baseline
-    private var healthyWindows = 0
 
     fun setCeiling(value: Int) {
-        ceiling = value.coerceIn(1, 30)
+        ceiling = value.coerceIn(1, MAX_ADAPTIVE_CPS)
         currentCps = currentCps.coerceAtMost(ceiling).coerceAtLeast(1)
-        healthyWindows = 0
     }
 
     fun evaluate(nowMs: Long, snapshot: GesturePerformanceMetrics.Snapshot): Int {
@@ -42,32 +41,25 @@ class AdaptiveRateController(
         val rejectedDelta = (snapshot.rejected - baselineSnapshot.rejected).coerceAtLeast(0)
         val outcomeCount = completedDelta + cancelledDelta + rejectedDelta
         val durationDelta = (snapshot.totalGestureMs - baselineSnapshot.totalGestureMs).coerceAtLeast(0L)
-        val avgWindowMs = if (completedDelta == 0) 0L else durationDelta / completedDelta
+        val averageCallbackMs = if (completedDelta == 0) 0L else durationDelta / completedDelta
         val requestedPeriodMs = ceil(1_000.0 / currentCps).toLong().coerceAtLeast(1L)
 
         if (attemptsDelta >= 3 && outcomeCount >= 3) {
             val failureCount = cancelledDelta + rejectedDelta
             val failureRate = failureCount.toFloat() / attemptsDelta.coerceAtLeast(1)
             val hasFailures = failureCount >= 2 || failureRate >= 0.02f
-            val latencyTooHigh = completedDelta >= 3 &&
-                avgWindowMs >= requestedPeriodMs * 0.90
+            val callbackTooSlow = completedDelta >= 3 &&
+                averageCallbackMs >= requestedPeriodMs * 0.90
 
             when {
-                hasFailures || latencyTooHigh -> {
+                hasFailures || callbackTooSlow -> {
                     currentCps = (currentCps - 2).coerceAtLeast(1)
-                    healthyWindows = 0
                 }
-                completedDelta >= 3 && avgWindowMs <= requestedPeriodMs * 0.65 -> {
-                    healthyWindows++
-                    if (healthyWindows >= 2 && currentCps < ceiling) {
-                        currentCps++
-                        healthyWindows = 0
-                    }
+                completedDelta >= 3 && averageCallbackMs <= requestedPeriodMs * 0.65 -> {
+                    // One CPS step per healthy five-second window: responsive, but gradual.
+                    if (currentCps < ceiling) currentCps++
                 }
-                else -> healthyWindows = 0
             }
-        } else {
-            healthyWindows = 0
         }
 
         baselineSnapshot = snapshot
