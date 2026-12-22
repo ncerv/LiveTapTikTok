@@ -25,7 +25,24 @@ class GesturePerformanceMetricsTest {
         assertEquals(1, snapshot.rejected)
         assertEquals(90.909f, snapshot.completionPercent, 0.01f)
         assertEquals(20L, snapshot.averageGestureMs)
+        assertEquals(100L, snapshot.averageCompletionGapMs)
+        assertEquals(100L, snapshot.maxCompletionGapMs)
         assertEquals(10f, snapshot.effectiveCps, 0.01f)
+    }
+
+    @Test
+    fun reportsLargeCompletionGapInRollingWindow() {
+        val metrics = GesturePerformanceMetrics()
+        metrics.reset(0L)
+        listOf(100L, 160L, 220L, 900L, 960L).forEach { at ->
+            metrics.recordAttempt()
+            metrics.recordAccepted()
+            metrics.recordCompleted(20L, at)
+        }
+
+        val snapshot = metrics.snapshot(1_000L)
+        assertEquals(215L, snapshot.averageCompletionGapMs)
+        assertEquals(680L, snapshot.maxCompletionGapMs)
     }
 
     @Test
@@ -40,6 +57,8 @@ class GesturePerformanceMetricsTest {
         metrics.recordCompleted(15L, 6_000L)
 
         val snapshot = metrics.snapshot(6_000L)
+        assertEquals(0L, snapshot.averageCompletionGapMs)
+        assertEquals(0L, snapshot.maxCompletionGapMs)
         assertEquals(0.2f, snapshot.effectiveCps, 0.01f)
     }
 }
