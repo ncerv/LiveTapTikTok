@@ -6,7 +6,7 @@
 
     <application
         android:allowBackup="false"
-        android:label="LiveTap TikTok"
+        android:label="LiveTap Pixel"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
 
@@ -30,7 +30,7 @@
 
         <service
             android:name=".TapAccessibilityService"
-            android:label="LiveTap TikTok"
+            android:label="LiveTap Pixel"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
             android:exported="true">
             <intent-filter>
