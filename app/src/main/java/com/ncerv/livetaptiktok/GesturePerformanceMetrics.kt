@@ -27,6 +27,7 @@ class GesturePerformanceMetrics(
     private val recentCompletions = ArrayDeque<Long>()
     private var sessionStartedAtMs = 0L
     private var totalGestureMs = 0L
+    private var lastCompletionAtMs = 0L
 
     var attempts = 0
         private set
@@ -46,6 +47,7 @@ class GesturePerformanceMetrics(
         cancelled = 0
         rejected = 0
         totalGestureMs = 0L
+        lastCompletionAtMs = 0L
         recentCompletions.clear()
         sessionStartedAtMs = nowMs
     }
@@ -61,6 +63,7 @@ class GesturePerformanceMetrics(
     fun recordCompleted(durationMs: Long, completedAtMs: Long) {
         completed++
         totalGestureMs += durationMs.coerceAtLeast(0L)
+        lastCompletionAtMs = completedAtMs
         recentCompletions.addLast(completedAtMs)
         prune(completedAtMs)
     }
@@ -84,7 +87,9 @@ class GesturePerformanceMetrics(
         val timestamps = recentCompletions.toList()
         val gaps = timestamps.zipWithNext { previous, current -> current - previous }
         val averageGapMs = if (gaps.isEmpty()) 0L else gaps.sum() / gaps.size
-        val maxGapMs = gaps.maxOrNull() ?: 0L
+        val historicalMaxGapMs = gaps.maxOrNull() ?: 0L
+        val currentSilenceMs = if (lastCompletionAtMs == 0L) 0L else (nowMs - lastCompletionAtMs).coerceAtLeast(0L)
+        val maxGapMs = maxOf(historicalMaxGapMs, currentSilenceMs)
         return Snapshot(
             attempts = attempts,
             accepted = accepted,
