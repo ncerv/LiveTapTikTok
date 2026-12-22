@@ -5,7 +5,6 @@ import android.graphics.ColorFilter
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
-import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import kotlin.math.max
 
@@ -40,11 +39,11 @@ class PixelArtDrawable(
         val bottom = bounds.bottom.toFloat()
         val u = unit.toFloat()
 
-        val shadow = steppedPath(left, top + u, right, bottom + u, 0f, u)
+        val shadow = steppedPath(left, top + u, right, bottom + u, u)
         paint.color = shadowColor
         canvas.drawPath(shadow, paint)
 
-        val outer = steppedPath(left, top, right, bottom, 0f, u)
+        val outer = steppedPath(left, top, right, bottom, u)
         paint.color = edgeColor
         canvas.drawPath(outer, paint)
 
@@ -54,7 +53,6 @@ class PixelArtDrawable(
             top + inset,
             right - inset,
             bottom - inset,
-            0f,
             max(1f, u - 1f)
         )
         paint.color = fillColor
@@ -66,7 +64,6 @@ class PixelArtDrawable(
         top: Float,
         right: Float,
         bottom: Float,
-        inset: Float,
         step: Float
     ) = Path().apply {
         val s = max(1f, step)
