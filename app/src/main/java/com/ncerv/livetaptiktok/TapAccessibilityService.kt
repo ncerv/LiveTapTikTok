@@ -186,7 +186,7 @@ class TapAccessibilityService : AccessibilityService() {
     private fun initializeAdaptiveController() {
         val now = SystemClock.uptimeMillis()
         val ceiling = prefs.getInt("cps", 10).coerceIn(1, 30)
-        val initial = minOf(5, ceiling)
+        val initial = minOf(8, ceiling)
         adaptiveController = AdaptiveRateController(
             initialCps = initial,
             ceilingCps = ceiling,
@@ -198,7 +198,7 @@ class TapAccessibilityService : AccessibilityService() {
     private fun activeCps(): Int {
         val manualCeiling = prefs.getInt("cps", 10).coerceIn(1, 30)
         return if (adaptiveEnabled) {
-            adaptiveController?.currentCps ?: minOf(5, manualCeiling)
+            adaptiveController?.currentCps ?: minOf(8, manualCeiling)
         } else {
             manualCeiling
         }
