@@ -251,7 +251,6 @@ class MainActivity : Activity() {
         autoRow.addView(autoText, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         adaptiveSwitch = Switch(this).apply {
             text = ""
-            showText = false
             isChecked = prefs.getBoolean("adaptive_enabled", false)
             if (Build.VERSION.SDK_INT >= 21) {
                 thumbTintList = ColorStateList.valueOf(PAPER)
@@ -303,15 +302,23 @@ class MainActivity : Activity() {
         diagnostics.addView(sectionLabel("03", "DIAGNÓSTICO ANDROID"))
         val metricGrid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val topMetrics = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        topMetrics.addView(metricCell("GESTOS OK", "0").also { completedMetric = it.second }, halfWidth(0))
-        topMetrics.addView(metricCell("CPS EFECTIVOS", "0.0").also { rateMetric = it.second }, halfWidth(0, dp(8)))
+        val completedCell = metricCell("GESTOS OK", "0")
+        completedMetric = completedCell.second
+        topMetrics.addView(completedCell.first, halfWidth(0))
+        val rateCell = metricCell("CPS EFECTIVOS", "0.0")
+        rateMetric = rateCell.second
+        topMetrics.addView(rateCell.first, halfWidth(0, dp(8)))
         metricGrid.addView(topMetrics)
         metricGrid.addView(divider(), LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, dp(1)
         ).apply { topMargin = dp(12); bottomMargin = dp(10) })
         val bottomMetrics = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        bottomMetrics.addView(metricCell("CALLBACK MEDIO", "0 ms").also { callbackMetric = it.second }, halfWidth(0))
-        bottomMetrics.addView(metricCell("MAYOR HUECO", "0 ms").also { gapMetric = it.second }, halfWidth(0, dp(8)))
+        val callbackCell = metricCell("CALLBACK MEDIO", "0 ms")
+        callbackMetric = callbackCell.second
+        bottomMetrics.addView(callbackCell.first, halfWidth(0))
+        val gapCell = metricCell("MAYOR HUECO", "0 ms")
+        gapMetric = gapCell.second
+        bottomMetrics.addView(gapCell.first, halfWidth(0, dp(8)))
         metricGrid.addView(bottomMetrics)
         diagnostics.addView(metricGrid, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
