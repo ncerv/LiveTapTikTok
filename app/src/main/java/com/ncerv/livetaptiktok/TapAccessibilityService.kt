@@ -419,14 +419,13 @@ class TapAccessibilityService : AccessibilityService() {
     }
 
     override fun onInterrupt() {
-        // Preserve the user's RUNNING intent, then perform one foreground snapshot.
+        // Preserve RUNNING intent and let the standard foreground retry recover the service.
         handler.removeCallbacks(tapTask)
         gestureInFlight = false
         tiktokForeground = false
         nextTapDue = 0L
         publishState()
         if (sessionState == "RUNNING" && accessibilityReady) {
-            requestForegroundRefresh(FOREGROUND_RETRY_MS)
             scheduleForegroundRetry()
         }
     }
