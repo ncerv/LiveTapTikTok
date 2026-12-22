@@ -408,7 +408,7 @@ class MainActivity : Activity() {
             textSize = size
             setTextColor(color)
             includeFontPadding = false
-            if (bold) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            if (bold) typeface = Typeface.create("monospace", Typeface.BOLD)
         }
 
     private fun actionButton(label: String, fill: Int, foreground: Int, click: () -> Unit) =
