@@ -228,10 +228,7 @@ class TapOverlayService : Service() {
         expandedContent?.addView(stateLabel, fullWidth(dp(20)))
 
         startButton = makeButton("INICIAR", 0xFFC7F36B.toInt(), 0, dp(32)).apply {
-            setOnClickListener {
-                val command = if (prefs.getString("session_state", "STOPPED") == "PAUSED") "resume" else "start"
-                sendCommand(command)
-            }
+            setOnClickListener { toggleRunState() }
         }
         expandedContent?.addView(startButton, fullWidth(dp(32)))
 
@@ -551,6 +548,7 @@ class TapOverlayService : Service() {
             completed, effectiveCps, averageGapMs, maxGapMs
         )
         updateAdaptiveButton(adaptive)
+        lastActiveCps = activeCps
         cpsLabel?.text = if (adaptive) {
             "A $activeCps/${cps.coerceAtMost(AdaptiveRateController.MAX_ADAPTIVE_CPS)}"
         } else {
@@ -558,7 +556,7 @@ class TapOverlayService : Service() {
         }
         startButton?.text = when (state) {
             "PAUSADO" -> "REANUDAR"
-            "ACTIVO", "ESPERANDO TIKTOK" -> "EN MARCHA"
+            "ACTIVO", "ESPERANDO TIKTOK" -> "PAUSAR"
             else -> "INICIAR"
         }
         compactRunButton?.text = if (state == "ACTIVO" || state == "ESPERANDO TIKTOK") "Ⅱ" else "▶"
