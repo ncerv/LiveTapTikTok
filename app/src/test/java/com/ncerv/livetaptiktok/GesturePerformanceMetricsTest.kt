@@ -46,6 +46,19 @@ class GesturePerformanceMetricsTest {
     }
 
     @Test
+    fun reportsOngoingSilenceAfterTheLastAndroidCompletion() {
+        val metrics = GesturePerformanceMetrics()
+        metrics.reset(0L)
+        metrics.recordAttempt()
+        metrics.recordAccepted()
+        metrics.recordCompleted(20L, 100L)
+
+        val snapshot = metrics.snapshot(1_600L)
+        assertEquals(0L, snapshot.averageCompletionGapMs)
+        assertEquals(1_500L, snapshot.maxCompletionGapMs)
+    }
+
+    @Test
     fun rollingRateExcludesOldCompletions() {
         val metrics = GesturePerformanceMetrics()
         metrics.reset(0L)
