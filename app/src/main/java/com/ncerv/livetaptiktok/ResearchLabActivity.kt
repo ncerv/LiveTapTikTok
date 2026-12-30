@@ -38,7 +38,7 @@ class ResearchLabActivity : Activity() {
 
     private fun buildScreen() {
         val scroll = ScrollView(this).apply {
-            setBackgroundColor(GlassPalette.BACKGROUND)
+            background = GlassBackdropDrawable(dp(34))
             isFillViewport = true
             clipToPadding = false
         }
