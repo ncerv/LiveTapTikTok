@@ -25,7 +25,7 @@ Kotlin is retained as the thin Android integration layer for APIs that must be c
 - The target marker shares the translucent glass material and remains draggable while paused.
 
 ## Research laboratory boundary
-The current repository tree contains only the Android production app and its Rust gesture engine. It does not contain a local research laboratory, synthetic event generator, automation detector, dataset store or research dashboard. No parallel lab was created and no detector results were fabricated. The requested adversarial evaluation integration requires the actual laboratory source repository/module to be supplied; it must remain isolated from this production app.
+The separate PC laboratory and its detector are not embedded in this repository and were not accessible for reuse. Version 1.7.0 therefore adds an independent synthetic research module inside the APK. Its metrics evaluate only the APK-local baseline detector against generated labels; they are not a reproduction of the PC detector or an external platform detector.
 
 ## Diagnostics
 - Android gesture-completion metrics do not confirm the target app's own processing or visual response.
