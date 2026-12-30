@@ -350,7 +350,19 @@ class MainActivity : Activity() {
         tools.addView(actionButton("CONFIGURAR ACCESIBILIDAD", SURFACE_2, PAPER) {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }, fullWidth(dp(39)).apply { topMargin = dp(6) })
-        root.addView(tools)
+        root.addView(tools, sectionMargins())
+
+        // Explicit local research entry point. This Activity has no production controls.
+        val research = panel()
+        research.addView(sectionLabel("05", "INVESTIGACIÓN LOCAL"))
+        research.addView(text(
+            "Evalúa el detector local con secuencias sintéticas reproducibles. Sin TikTok, sin red y sin interacción con el motor de gestos.",
+            10f, MUTED
+        ).apply { setPadding(0, dp(8), 0, dp(12)) })
+        research.addView(actionButton("ABRIR LABORATORIO LOCAL", SURFACE_2, PAPER) {
+            startActivity(Intent(this, ResearchLabActivity::class.java))
+        }, fullWidth(dp(44)))
+        root.addView(research, sectionMargins())
 
         root.addView(text(
             "LIVETAP  /  PIXEL 3D GLASS",

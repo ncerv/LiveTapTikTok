@@ -1,4 +1,4 @@
-# LiveTap Pixel — 3D Liquid Glass Edition 1.6.0
+# LiveTap Pixel — 3D Liquid Glass Edition 1.7.0
 
 ## Global tapping
 - LiveTap no consulta el paquete que está al frente ni exige que TikTok esté abierto.
@@ -38,3 +38,12 @@ A physical test on the user's device is still required; CI cannot validate app-s
 
 ## Permissions
 The user must grant overlay permission and explicitly enable the LiveTap Accessibility Service.
+
+
+## In-app local adversarial research laboratory (1.7.0)
+- Research mode is an explicit screen inside the APK and runs only on the device.
+- The generator creates deterministic synthetic datasets in memory for regular, variable-volume, jittered, burst, interrupted, noisy/incomplete and mixed scenarios. A seed reproduces each dataset; every run and test receives a unique identifier.
+- A separately versioned local rule detector (`local-rules-1.0`) is evaluated against retained ground-truth labels. The output reports TP/TN/FP/FN, precision, recall, F1, accuracy, false-positive and false-negative rates, detected/missed sequences, repeatability, execution duration and per-scenario results.
+- Aggregate run history (not raw event sequences) is kept in local app preferences. Comparisons are descriptive against the previous run, not claims of detector-version improvement.
+- The research screen does not reference Android Accessibility, the Rust gesture engine, production CPS settings, TikTok, remote endpoints or networking. It cannot export scenarios or configure production automation.
+- This APK-local detector is an independent baseline, not the detector installed on a separate PC. It does not claim to reproduce or replace that unavailable detector; metrics describe only synthetic samples.
