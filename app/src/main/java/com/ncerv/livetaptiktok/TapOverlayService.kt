@@ -144,7 +144,7 @@ class TapOverlayService : Service() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(6), dp(6), dp(6), dp(6))
-            background = rounded(0xEE211F48.toInt(), dp(13), 0xFF50DDF5.toInt())
+            background = rounded(GlassPalette.SURFACE, dp(13), GlassPalette.EDGE)
         }
 
         val header = LinearLayout(this).apply {
@@ -155,25 +155,25 @@ class TapOverlayService : Service() {
             text = "LT"
             textSize = 10f
             gravity = Gravity.CENTER
-            setTextColor(0xFF50DDF5.toInt())
+            setTextColor(GlassPalette.ACCENT)
             setTypeface(null, android.graphics.Typeface.BOLD)
             letterSpacing = 0.08f
         }
         header.addView(dragHandle, LinearLayout.LayoutParams(0, dp(28), 1f))
 
-        compactRunButton = makeButton("▶", 0xFFC7F36B.toInt(), dp(23), dp(27)).apply {
+        compactRunButton = makeButton("▶", GlassPalette.ACCENT, dp(23), dp(27)).apply {
             setOnClickListener { toggleRunState() }
         }
         header.addView(compactRunButton)
 
-        minimizeButton = makeButton("+", 0xFF302D63.toInt(), dp(23), dp(27)).apply {
+        minimizeButton = makeButton("+", GlassPalette.SURFACE_RAISED, dp(23), dp(27)).apply {
             setOnClickListener { setPanelExpanded(!panelExpanded) }
         }
         header.addView(minimizeButton, LinearLayout.LayoutParams(dp(23), dp(27)).apply {
             leftMargin = dp(3)
         })
 
-        val closeButton = makeButton("×", 0xFF29312A.toInt(), dp(23), dp(27)).apply {
+        val closeButton = makeButton("×", GlassPalette.SURFACE_RAISED, dp(23), dp(27)).apply {
             setOnClickListener {
                 sendCommand("stop")
                 stopSelf()
@@ -220,14 +220,14 @@ class TapOverlayService : Service() {
             text = "DETENIDO"
             textSize = 8f
             gravity = Gravity.CENTER
-            setTextColor(0xFFA9A4D5.toInt())
+            setTextColor(GlassPalette.MUTED)
             letterSpacing = 0.06f
             setSingleLine(true)
             setPadding(0, dp(3), 0, dp(5))
         }
         expandedContent?.addView(stateLabel, fullWidth(dp(20)))
 
-        startButton = makeButton("INICIAR", 0xFFC7F36B.toInt(), 0, dp(32)).apply {
+        startButton = makeButton("INICIAR", GlassPalette.ACCENT, 0, dp(32)).apply {
             setOnClickListener { toggleRunState() }
         }
         expandedContent?.addView(startButton, fullWidth(dp(32)))
@@ -237,25 +237,25 @@ class TapOverlayService : Service() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, dp(5), 0, dp(2))
         }
-        cpsRow.addView(makeButton("−", 0xFF29312A.toInt(), dp(28), dp(27)).apply {
+        cpsRow.addView(makeButton("−", GlassPalette.SURFACE_RAISED, dp(28), dp(27)).apply {
             setOnClickListener { changeCps(-1) }
         }, LinearLayout.LayoutParams(dp(28), dp(27)))
         cpsLabel = TextView(this).apply {
             text = currentCps().toString() + " CPS"
             textSize = 10f
             gravity = Gravity.CENTER
-            setTextColor(0xFFE9EDE4.toInt())
+            setTextColor(GlassPalette.PAPER)
             typeface = android.graphics.Typeface.MONOSPACE
         }
         cpsRow.addView(cpsLabel, LinearLayout.LayoutParams(0, dp(27), 1f))
-        cpsRow.addView(makeButton("+", 0xFF29312A.toInt(), dp(28), dp(27)).apply {
+        cpsRow.addView(makeButton("+", GlassPalette.SURFACE_RAISED, dp(28), dp(27)).apply {
             setOnClickListener { changeCps(1) }
         }, LinearLayout.LayoutParams(dp(28), dp(27)))
         expandedContent?.addView(cpsRow)
 
         adaptiveButton = makeButton(
             if (prefs.getBoolean("adaptive_enabled", false)) "AUTO ON" else "AUTO OFF",
-            if (prefs.getBoolean("adaptive_enabled", false)) 0xFFC7F36B.toInt() else 0xFF29312A.toInt(),
+            if (prefs.getBoolean("adaptive_enabled", false)) GlassPalette.ACCENT else GlassPalette.SURFACE_RAISED,
             0, dp(26)
         ).apply { setOnClickListener { toggleAdaptive() } }
         expandedContent?.addView(adaptiveButton, fullWidth(dp(26)).apply {
@@ -263,10 +263,10 @@ class TapOverlayService : Service() {
         })
 
         val controlRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        controlRow.addView(makeButton("PAUSA", 0xFF29312A.toInt(), 0, dp(27)).apply {
+        controlRow.addView(makeButton("PAUSA", GlassPalette.SURFACE_RAISED, 0, dp(27)).apply {
             setOnClickListener { sendCommand("pause") }
         }, LinearLayout.LayoutParams(0, dp(27), 1f))
-        controlRow.addView(makeButton("STOP", 0xFFFF62C7.toInt(), 0, dp(27)).apply {
+        controlRow.addView(makeButton("STOP", GlassPalette.ACCENT_DARK, 0, dp(27)).apply {
             setOnClickListener { sendCommand("stop") }
         }, LinearLayout.LayoutParams(0, dp(27), 1f).apply { leftMargin = dp(4) })
         expandedContent?.addView(controlRow, fullWidth(dp(27)).apply { topMargin = dp(4) })
@@ -275,7 +275,7 @@ class TapOverlayService : Service() {
             text = "ANDROID OK 0\n0.0 CPS · GAP 0/0 ms"
             textSize = 8f
             gravity = Gravity.CENTER
-            setTextColor(0xFF96A091.toInt())
+            setTextColor(GlassPalette.MUTED)
             typeface = android.graphics.Typeface.MONOSPACE
             setPadding(dp(2), dp(7), dp(2), dp(2))
             maxLines = 2
@@ -320,12 +320,12 @@ class TapOverlayService : Service() {
             text = "TAP"
             textSize = 11f
             gravity = Gravity.CENTER
-            setTextColor(0xFF191631.toInt())
+            setTextColor(GlassPalette.INK)
             setTypeface(android.graphics.Typeface.create("monospace", android.graphics.Typeface.BOLD))
             background = PixelArtDrawable(
-                0xFF50DDF5.toInt(),
-                0xFFFFD45A.toInt(),
-                0xFF191631.toInt(),
+                GlassPalette.MARKER_FILL,
+                GlassPalette.EDGE,
+                GlassPalette.SHADOW,
                 dp(4)
             )
             elevation = dp(8).toFloat()
@@ -537,9 +537,9 @@ class TapOverlayService : Service() {
             else -> "ACCESIBILIDAD OFF"
         }
         val stateColor = when (state) {
-            "ACTIVO GLOBAL" -> 0xFF85F28D.toInt()
-            "PAUSADO" -> 0xFFFFD45A.toInt()
-            else -> 0xFFA9A4D5.toInt()
+            "ACTIVO GLOBAL" -> GlassPalette.ACTIVE
+            "PAUSADO" -> GlassPalette.PAUSED
+            else -> GlassPalette.MUTED
         }
         stateLabel?.setTextColor(stateColor)
         statsLabel?.text = String.format(
@@ -568,7 +568,7 @@ class TapOverlayService : Service() {
         gravity = Gravity.CENTER
         textSize = 9f
         letterSpacing = 0.02f
-        setTextColor(if (Color.luminance(color) >= 0.40f) 0xFF191631.toInt() else 0xFFFFF2D8.toInt())
+        setTextColor(if (Color.luminance(color) >= 0.40f) GlassPalette.INK else GlassPalette.PAPER)
         typeface = android.graphics.Typeface.create("monospace", android.graphics.Typeface.BOLD)
         isClickable = true
         isFocusable = true
@@ -592,9 +592,9 @@ class TapOverlayService : Service() {
 
     private fun updateAdaptiveButton(enabled: Boolean) {
         adaptiveButton?.text = if (enabled) "AUTO ON" else "AUTO OFF"
-        adaptiveButton?.setTextColor(if (enabled) 0xFF151913.toInt() else 0xFF96A091.toInt())
+        adaptiveButton?.setTextColor(if (enabled) GlassPalette.INK else GlassPalette.MUTED)
         adaptiveButton?.background = rounded(
-            if (enabled) 0xFFC7F36B.toInt() else 0xFF29312A.toInt(), dp(7)
+            if (enabled) GlassPalette.ACCENT else GlassPalette.SURFACE_RAISED, dp(7)
         )
     }
 
@@ -608,7 +608,7 @@ class TapOverlayService : Service() {
     }
 
     private fun rounded(fill: Int, radius: Int, stroke: Int = fill) =
-        PixelArtDrawable(fill, stroke, 0xFF191631.toInt(), dp(3))
+        PixelArtDrawable(fill, GlassPalette.EDGE, GlassPalette.SHADOW, dp(3))
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
 
