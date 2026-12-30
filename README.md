@@ -1,4 +1,4 @@
-# LiveTap — Pixel Edition 1.5.0
+# LiveTap Pixel — 3D Liquid Glass Edition 1.6.0
 
 ## Global tapping
 - LiveTap no consulta el paquete que está al frente ni exige que TikTok esté abierto.
@@ -17,11 +17,15 @@ The Rust library now owns:
 
 Kotlin is retained as the thin Android integration layer for APIs that must be called from the Android framework: AccessibilityService, dispatchGesture(), overlay windows, permissions and native UI. The interface is intentionally native Android; the tap engine and its timing/metrics decisions run in Rust through JNI.
 
-## Pixel-art interface
-- Colorful arcade palette: midnight violet, cyan, magenta, amber, orange and green.
-- Stepped pixel edges, hard shadows, monospace display type and square action controls.
-- Compact 118 dp floating dock, collapsed by default; quick start/pause, expand, and close.
-- Marker uses the same pixel treatment and remains draggable while paused.
+## PIXEL 3D LIQUID GLASS interface
+- Unified monochromatic palette: graphite, charcoal, silver and soft white.
+- Stepped voxel silhouettes, translucent graphite surfaces, restrained top reflections, inner edge highlights and layered depth.
+- Shared GlassPalette tokens and one reusable drawable; no runtime blur, continuous visual animation or UI dependency added.
+- Compact 118 dp floating dock, collapsed by default; dragging, quick run/pause, expand, CPS controls, adaptive toggle and close remain in place.
+- The target marker shares the translucent glass material and remains draggable while paused.
+
+## Research laboratory boundary
+The current repository tree contains only the Android production app and its Rust gesture engine. It does not contain a local research laboratory, synthetic event generator, automation detector, dataset store or research dashboard. No parallel lab was created and no detector results were fabricated. The requested adversarial evaluation integration requires the actual laboratory source repository/module to be supplied; it must remain isolated from this production app.
 
 ## Diagnostics
 - Android gesture-completion metrics do not confirm the target app's own processing or visual response.
