@@ -145,13 +145,13 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(11), 0, 0, 0)
         }
-        brand.addView(text("PIXEL / TAP", 13f, PAPER, true).apply { letterSpacing = 0.08f })
-        brand.addView(text("ARCADE TOUCH ENGINE", 8f, MUTED, true).apply {
+        brand.addView(text("PIXEL / GLASS", 13f, PAPER, true).apply { letterSpacing = 0.08f })
+        brand.addView(text("LIQUID GLASS CONTROL", 8f, MUTED, true).apply {
             letterSpacing = 0.12f
             setPadding(0, dp(2), 0, 0)
         })
         masthead.addView(brand, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        masthead.addView(text("BUILD 1.5.0", 9f, MUTED, true).apply {
+        masthead.addView(text("BUILD 1.6.0", 9f, MUTED, true).apply {
             typeface = Typeface.MONOSPACE
         })
         root.addView(masthead)
@@ -160,7 +160,7 @@ class MainActivity : Activity() {
             ViewGroup.LayoutParams.MATCH_PARENT, dp(1)
         ).apply { topMargin = dp(17); bottomMargin = dp(22) })
 
-        root.addView(text("PLAYER 01  //  GLOBAL MODE", 9f, CYAN, true).apply { letterSpacing = 0.10f })
+        root.addView(text("PIXEL 01  /  GLOBAL CONTROL", 9f, CYAN, true).apply { letterSpacing = 0.10f })
         root.addView(text("Toca.\nPausa.\nControla.", 30f, PAPER, true).apply {
             typeface = Typeface.create("monospace", Typeface.BOLD)
             setLineSpacing(dp(-2).toFloat(), 1f)
@@ -172,7 +172,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(13), dp(11), dp(13), dp(11))
-            background = pixel(SURFACE, CYAN, PURPLE)
+            background = pixel(SURFACE, GlassPalette.EDGE, GlassPalette.SHADOW)
         }
         statusDot = View(this).apply { background = pixel(MUTED, MUTED, PURPLE) }
         statusStrip.addView(statusDot, LinearLayout.LayoutParams(dp(7), dp(7)))
@@ -353,7 +353,7 @@ class MainActivity : Activity() {
         root.addView(tools)
 
         root.addView(text(
-            "LIVETAP  /  PIXEL ARCADE",
+            "LIVETAP  /  PIXEL 3D GLASS",
             8f, 0xFF606A61.toInt(), true
         ).apply {
             letterSpacing = 0.14f
@@ -366,19 +366,19 @@ class MainActivity : Activity() {
     private fun renderStatus(state: String) {
         statusView.text = state
         val color = when (state) {
-            "ACTIVO GLOBAL" -> GREEN
-            "PAUSADO" -> YELLOW
-            "ACCESIBILIDAD OFF" -> MAGENTA
+            "ACTIVO GLOBAL" -> GlassPalette.ACTIVE
+            "PAUSADO" -> GlassPalette.PAUSED
+            "ACCESIBILIDAD OFF" -> GlassPalette.ACCENT_DARK
             else -> MUTED
         }
-        statusView.setTextColor(if (state == "ACTIVO GLOBAL") GREEN else PAPER)
-        statusDot.background = pixel(color, color, PURPLE)
+        statusView.setTextColor(if (state == "ACTIVO GLOBAL") GlassPalette.ACTIVE else PAPER)
+        statusDot.background = pixel(color, GlassPalette.EDGE, GlassPalette.SHADOW)
     }
 
     private fun sectionLabel(index: String, title: String) = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        addView(text(index, 9f, sectionAccent(index), true).apply { typeface = Typeface.MONOSPACE })
+        addView(text(index, 9f, GlassPalette.MUTED, true).apply { typeface = Typeface.MONOSPACE })
         addView(text(title, 10f, MUTED, true).apply {
             letterSpacing = 0.11f
             setPadding(dp(10), 0, 0, 0)
@@ -428,24 +428,11 @@ class MainActivity : Activity() {
     private fun divider() = View(this).apply { setBackgroundColor(HAIRLINE) }
 
     private fun pixel(fill: Int, edge: Int, shadow: Int) =
-        PixelArtDrawable(fill, edge, shadow, dp(3))
+        PixelArtDrawable(fill, GlassPalette.EDGE, GlassPalette.SHADOW, dp(3))
 
-    private fun pixelEdge(fill: Int) = when (fill) {
-        CYAN -> YELLOW
-        MAGENTA -> ORANGE
-        YELLOW -> ORANGE
-        GREEN -> CYAN
-        ACID -> YELLOW
-        else -> HAIRLINE
-    }
+    private fun pixelEdge(fill: Int) = GlassPalette.EDGE
 
-    private fun sectionAccent(index: String) = when (index) {
-        "01" -> CYAN
-        "02" -> MAGENTA
-        "03" -> YELLOW
-        "04" -> GREEN
-        else -> ORANGE
-    }
+    private fun sectionAccent(index: String) = GlassPalette.MUTED
 
     private fun solid(color: Int, radius: Int) = pixel(color, pixelEdge(color), PURPLE)
 
@@ -466,7 +453,7 @@ class MainActivity : Activity() {
         val accessibility = if (isAccessibilityEnabled()) "ACCESIBILIDAD  /  ACTIVA" else "ACCESIBILIDAD  /  PENDIENTE"
         permissionsView.text = "$overlay\n$accessibility"
         permissionsView.setTextColor(
-            if (Settings.canDrawOverlays(this) && isAccessibilityEnabled()) ACID else 0xFFE0B46B.toInt()
+            if (Settings.canDrawOverlays(this) && isAccessibilityEnabled()) GlassPalette.ACTIVE else GlassPalette.MUTED
         )
     }
 
@@ -548,19 +535,19 @@ class MainActivity : Activity() {
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
 
     companion object {
-        private val BG = 0xFF15142E.toInt()
-        private val SURFACE = 0xFF211F48.toInt()
-        private val SURFACE_2 = 0xFF302D63.toInt()
-        private val PAPER = 0xFFFFF2D8.toInt()
-        private val INK = 0xFF191631.toInt()
-        private val MUTED = 0xFFA9A4D5.toInt()
-        private val HAIRLINE = 0xFF55518B.toInt()
-        private val ACID = 0xFF50DDF5.toInt()
-        private val CYAN = 0xFF50DDF5.toInt()
-        private val MAGENTA = 0xFFFF62C7.toInt()
-        private val YELLOW = 0xFFFFD45A.toInt()
-        private val ORANGE = 0xFFFF9252.toInt()
-        private val GREEN = 0xFF85F28D.toInt()
-        private val PURPLE = 0xFF403A86.toInt()
+        private val BG = GlassPalette.BACKGROUND
+        private val SURFACE = GlassPalette.SURFACE
+        private val SURFACE_2 = GlassPalette.SURFACE_RAISED
+        private val PAPER = GlassPalette.PAPER
+        private val INK = GlassPalette.INK
+        private val MUTED = GlassPalette.MUTED
+        private val HAIRLINE = GlassPalette.HAIRLINE
+        private val ACID = GlassPalette.ACCENT
+        private val CYAN = GlassPalette.ACCENT
+        private val MAGENTA = GlassPalette.ACCENT_DARK
+        private val YELLOW = GlassPalette.ACCENT
+        private val ORANGE = GlassPalette.ACCENT_DARK
+        private val GREEN = GlassPalette.ACTIVE
+        private val PURPLE = GlassPalette.SHADOW
     }
 }
