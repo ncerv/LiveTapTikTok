@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.LiveTapPixel" parent="@android:style/Theme.Material.NoActionBar">
-        <item name="android:colorAccent">#DCE1E5</item>
-        <item name="android:windowBackground">#0C0E10</item>
-        <item name="android:statusBarColor">#0C0E10</item>
-        <item name="android:navigationBarColor">#0C0E10</item>
+        <item name="android:colorAccent">#DEDEDE</item>
+        <item name="android:windowBackground">#0D0D0D</item>
+        <item name="android:statusBarColor">#0D0D0D</item>
+        <item name="android:navigationBarColor">#0D0D0D</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
         <item name="android:windowActionModeOverlay">true</item>
