@@ -8,7 +8,7 @@
         android:allowBackup="false"
         android:label="LiveTap Pixel"
         android:supportsRtl="true"
-        android:theme="@android:style/Theme.Material.NoActionBar">
+        android:theme="@style/Theme.LiveTapPixel">
 
         <activity
             android:name=".MainActivity"
