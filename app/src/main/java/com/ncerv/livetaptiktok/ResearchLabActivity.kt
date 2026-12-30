@@ -154,7 +154,11 @@ class ResearchLabActivity : Activity() {
 
     private fun showRun(run: LocalAdversarialLab.ResearchRun) {
         LocalResearchHistory.save(this, run)
-        val previous = LocalResearchHistory.load(this).getOrNull(1)
+        val scenarioKey = run.scenarioResults.joinToString(",") { it.scenarioId }
+        val history = LocalResearchHistory.load(this)
+        val previous = history.getOrNull(1)?.takeIf {
+            it.scenarioKey == scenarioKey && it.detectorVersion == run.detectorVersion
+        }
         val out = StringBuilder()
         out.append("RUN ID      ").append(run.runId).append('\n')
         out.append("FECHA       ").append(displayDate.format(Date(run.executedAtEpochMs))).append('\n')
@@ -185,12 +189,15 @@ class ResearchLabActivity : Activity() {
             out.append("config=").append(result.configurationMetadata).append('\n')
         }
         if (previous != null) {
-            out.append("\nVARIACIÓN VS. EJECUCIÓN ANTERIOR\n")
+            out.append("\nVARIACIÓN VS. EJECUCIÓN ANTERIOR COMPARABLE\n")
             out.append("Precisión: ").append(delta(run.metrics.precision, previous.precision)).append('\n')
             out.append("Recall:    ").append(delta(run.metrics.recall, previous.recall)).append('\n')
             out.append("F1:        ").append(delta(run.metrics.f1, previous.f1)).append('\n')
             out.append("Exactitud: ").append(delta(run.metrics.accuracy, previous.accuracy)).append('\n')
-            out.append("(Comparación descriptiva; no equivale a una nueva versión del detector.)")
+            out.append("(Misma selección de escenarios y versión del detector.)")
+        } else if (history.size > 1) {
+            out.append("\nSIN BASELINE COMPARABLE\n")
+            out.append("La ejecución anterior usó otros escenarios o una versión distinta del detector.")
         }
         resultView.text = out.toString()
         renderHistory()
@@ -217,7 +224,8 @@ class ResearchLabActivity : Activity() {
         historyView.text = if (entries.isEmpty()) "Sin ejecuciones guardadas."
         else entries.take(8).joinToString("\n\n") { entry ->
             "${displayDate.format(Date(entry.timestamp))}  #${entry.runId}\n" +
-                "${entry.detectorVersion} · ${entry.scenarios} escenarios · ${entry.samples} muestras\n" +
+                "${entry.detectorVersion} · semilla ${entry.seed} · ${entry.scenarioKey}\n" +
+                "${entry.scenarios} escenarios · ${entry.samples} muestras\n" +
                 "TP ${entry.tp} TN ${entry.tn} FP ${entry.fp} FN ${entry.fn}\n" +
                 "Prec ${percent(entry.precision)} · Rec ${percent(entry.recall)} · F1 ${percent(entry.f1)} · Acc ${percent(entry.accuracy)}"
         }

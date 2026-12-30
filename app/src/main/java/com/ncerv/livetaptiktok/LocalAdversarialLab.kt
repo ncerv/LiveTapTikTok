@@ -281,6 +281,7 @@ internal object LocalResearchHistory {
 
     data class Entry(
         val runId: String, val timestamp: Long, val detectorVersion: String,
+        val seed: Long, val scenarioKey: String,
         val scenarios: Int, val samples: Int, val tp: Int, val tn: Int,
         val fp: Int, val fn: Int, val precision: Double?, val recall: Double?,
         val f1: Double?, val accuracy: Double?, val consistency: Double?,
@@ -289,13 +290,15 @@ internal object LocalResearchHistory {
 
     fun save(context: android.content.Context, run: LocalAdversarialLab.ResearchRun) {
         val matrix = run.metrics
+        val scenarioKey = run.scenarioResults.joinToString(",") { it.scenarioId }
         val line = listOf(
             run.runId, run.executedAtEpochMs.toString(), run.detectorVersion,
-            run.scenarioResults.size.toString(), matrix.sampleCount.toString(),
-            matrix.truePositive.toString(), matrix.trueNegative.toString(),
-            matrix.falsePositive.toString(), matrix.falseNegative.toString(),
-            matrix.precision?.toString() ?: "-", matrix.recall?.toString() ?: "-",
-            matrix.f1?.toString() ?: "-", matrix.accuracy?.toString() ?: "-",
+            run.seed.toString(), scenarioKey, run.scenarioResults.size.toString(),
+            matrix.sampleCount.toString(), matrix.truePositive.toString(),
+            matrix.trueNegative.toString(), matrix.falsePositive.toString(),
+            matrix.falseNegative.toString(), matrix.precision?.toString() ?: "-",
+            matrix.recall?.toString() ?: "-", matrix.f1?.toString() ?: "-",
+            matrix.accuracy?.toString() ?: "-",
             run.classificationConsistency?.toString() ?: "-", run.executionDurationMs.toString()
         ).joinToString("|")
         val prefs = context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
@@ -315,13 +318,14 @@ internal object LocalResearchHistory {
 
     private fun parse(line: String): Entry? {
         val p = line.split("|")
-        if (p.size != 15) return null
+        if (p.size != 17) return null
         fun optional(index: Int): Double? = p[index].takeIf { it != "-" }?.toDoubleOrNull()
         return runCatching {
             Entry(
-                p[0], p[1].toLong(), p[2], p[3].toInt(), p[4].toInt(),
+                p[0], p[1].toLong(), p[2], p[3].toLong(), p[4],
                 p[5].toInt(), p[6].toInt(), p[7].toInt(), p[8].toInt(),
-                optional(9), optional(10), optional(11), optional(12), optional(13), p[14].toLong()
+                p[9].toInt(), p[10].toInt(), optional(11), optional(12),
+                optional(13), optional(14), optional(15), p[16].toLong()
             )
         }.getOrNull()
     }
