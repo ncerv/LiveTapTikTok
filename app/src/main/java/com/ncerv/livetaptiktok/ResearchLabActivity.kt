@@ -44,13 +44,15 @@ class ResearchLabActivity : Activity() {
         }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(18), dp(20), dp(28))
+            setPadding(dp(20), dp(22), dp(20), dp(34))
         }
         scroll.addView(root)
         setContentView(scroll)
 
-        root.addView(text("LIVETAP / RESEARCH", 10f, GlassPalette.MUTED, true))
-        root.addView(text("Laboratorio\nlocal adversarial", 28f, GlassPalette.PAPER, true).apply {
+        root.addView(text("LIVETAP  /  LOCAL RESEARCH", 9f, GlassPalette.MUTED, true).apply {
+            letterSpacing = 0.12f
+        })
+        root.addView(text("Laboratorio\nlocal adversarial", 29f, GlassPalette.PAPER, true).apply {
             typeface = android.graphics.Typeface.create("monospace", android.graphics.Typeface.BOLD)
             setPadding(0, dp(8), 0, dp(14))
         })
@@ -66,12 +68,49 @@ class ResearchLabActivity : Activity() {
         config.addView(text("Escenario sintético", 10f, GlassPalette.MUTED, true))
         val labels = listOf("Todos los escenarios") + LocalAdversarialLab.scenarios.map { it.name }
         scenarioPicker = Spinner(this).apply {
-            adapter = ArrayAdapter(
+            adapter = object : ArrayAdapter<String>(
                 this@ResearchLabActivity,
-                android.R.layout.simple_spinner_dropdown_item,
+                android.R.layout.simple_spinner_item,
                 labels
+            ) {
+                private fun styledRow(convertView: View?, position: Int, dropdown: Boolean): View {
+                    val row = (convertView as? TextView) ?: TextView(this@ResearchLabActivity)
+                    row.text = getItem(position).orEmpty()
+                    row.textSize = 12f
+                    row.setTextColor(GlassPalette.PAPER)
+                    row.typeface = android.graphics.Typeface.create(
+                        "sans-serif-medium",
+                        android.graphics.Typeface.NORMAL
+                    )
+                    row.setPadding(dp(13), dp(12), dp(13), dp(12))
+                    row.includeFontPadding = false
+                    row.background = if (dropdown) {
+                        PixelArtDrawable(
+                            GlassPalette.SURFACE_RAISED,
+                            GlassPalette.HAIRLINE,
+                            GlassPalette.SHADOW,
+                            dp(2)
+                        )
+                    } else null
+                    return row
+                }
+
+                override fun getView(position: Int, convertView: View?, parent: ViewGroup): View =
+                    styledRow(convertView, position, false)
+
+                override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup): View =
+                    styledRow(convertView, position, true)
+            }
+            setPadding(dp(9), dp(5), dp(9), dp(5))
+            backgroundTintList = android.content.res.ColorStateList.valueOf(GlassPalette.ACCENT)
+            setPopupBackgroundDrawable(
+                PixelArtDrawable(
+                    GlassPalette.SURFACE,
+                    GlassPalette.EDGE,
+                    GlassPalette.SHADOW,
+                    dp(3)
+                )
             )
-            setPadding(dp(5), dp(4), dp(5), dp(4))
         }
         config.addView(scenarioPicker, fullWidth(dp(48)).apply { topMargin = dp(5) })
 
@@ -87,9 +126,7 @@ class ResearchLabActivity : Activity() {
             setHintTextColor(GlassPalette.MUTED)
             hint = "Semilla"
             setPadding(dp(12), dp(8), dp(12), dp(8))
-            background = PixelArtDrawable(
-                GlassPalette.SURFACE_RAISED, GlassPalette.EDGE, GlassPalette.SHADOW, dp(3)
-            )
+            background = GlassButtonStyle.create(GlassPalette.SURFACE_RAISED, dp(3))
         }
         config.addView(seedInput, fullWidth(dp(48)).apply { topMargin = dp(4) })
 
@@ -108,7 +145,10 @@ class ResearchLabActivity : Activity() {
         ).apply {
             typeface = android.graphics.Typeface.MONOSPACE
             setLineSpacing(dp(4).toFloat(), 1f)
-            setPadding(0, dp(12), 0, 0)
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = PixelArtDrawable(
+                GlassPalette.SURFACE_RAISED, GlassPalette.HAIRLINE, GlassPalette.SHADOW, dp(2)
+            )
             textIsSelectable = true
         }
         output.addView(resultView)
@@ -118,7 +158,10 @@ class ResearchLabActivity : Activity() {
         historyView = text("", 10f, GlassPalette.MUTED).apply {
             typeface = android.graphics.Typeface.MONOSPACE
             setLineSpacing(dp(4).toFloat(), 1f)
-            setPadding(0, dp(10), 0, 0)
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = PixelArtDrawable(
+                GlassPalette.SURFACE_RAISED, GlassPalette.HAIRLINE, GlassPalette.SHADOW, dp(2)
+            )
             textIsSelectable = true
         }
         history.addView(historyView)
@@ -241,8 +284,8 @@ class ResearchLabActivity : Activity() {
 
     private fun card(title: String, subtitle: String) = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(15), dp(15), dp(15), dp(15))
-        background = PixelArtDrawable(GlassPalette.SURFACE, GlassPalette.EDGE, GlassPalette.SHADOW, dp(3))
+        setPadding(dp(16), dp(16), dp(16), dp(16))
+        background = PixelArtDrawable(GlassPalette.SURFACE, GlassPalette.EDGE, GlassPalette.SHADOW, dp(4))
         addView(text(title, 10f, GlassPalette.PAPER, true).apply { letterSpacing = 0.08f })
         addView(text(subtitle, 8f, GlassPalette.MUTED, true).apply {
             letterSpacing = 0.06f
@@ -265,11 +308,10 @@ class ResearchLabActivity : Activity() {
         letterSpacing = 0.06f
         isAllCaps = false
         setTextColor(GlassPalette.PAPER)
-        background = PixelArtDrawable(
-            GlassPalette.SURFACE_RAISED, GlassPalette.EDGE, GlassPalette.SHADOW, dp(3)
-        )
+        background = GlassButtonStyle.create(GlassPalette.SURFACE_RAISED, dp(3))
         stateListAnimator = null
-        minHeight = dp(40)
+        minHeight = dp(42)
+        setPadding(dp(12), dp(2), dp(12), dp(2))
     }
 
     private fun fullWidth(height: Int) =

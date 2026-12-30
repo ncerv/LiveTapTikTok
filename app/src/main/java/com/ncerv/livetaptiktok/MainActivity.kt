@@ -114,7 +114,7 @@ class MainActivity : Activity() {
 
     private fun buildScreen() {
         val scroll = ScrollView(this).apply {
-            setBackgroundColor(BG)
+            background = GlassBackdropDrawable(dp(34))
             isFillViewport = true
             clipToPadding = false
         }
@@ -151,7 +151,7 @@ class MainActivity : Activity() {
             setPadding(0, dp(2), 0, 0)
         })
         masthead.addView(brand, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        masthead.addView(text("BUILD 1.6.0", 9f, MUTED, true).apply {
+        masthead.addView(text("BUILD 1.8.0", 9f, MUTED, true).apply {
             typeface = Typeface.MONOSPACE
         })
         root.addView(masthead)
@@ -160,7 +160,7 @@ class MainActivity : Activity() {
             ViewGroup.LayoutParams.MATCH_PARENT, dp(1)
         ).apply { topMargin = dp(17); bottomMargin = dp(22) })
 
-        root.addView(text("PIXEL 01  /  GLOBAL CONTROL", 9f, CYAN, true).apply { letterSpacing = 0.10f })
+        root.addView(text("PIXEL 01  /  GLOBAL CONTROL", 9f, GlassPalette.MUTED, true).apply { letterSpacing = 0.10f })
         root.addView(text("Toca.\nPausa.\nControla.", 30f, PAPER, true).apply {
             typeface = Typeface.create("monospace", Typeface.BOLD)
             setLineSpacing(dp(-2).toFloat(), 1f)
@@ -171,7 +171,7 @@ class MainActivity : Activity() {
         val statusStrip = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(13), dp(11), dp(13), dp(11))
+            setPadding(dp(14), dp(13), dp(14), dp(13))
             background = pixel(SURFACE, GlassPalette.EDGE, GlassPalette.SHADOW)
         }
         statusDot = View(this).apply { background = pixel(MUTED, MUTED, PURPLE) }
@@ -199,7 +199,7 @@ class MainActivity : Activity() {
             includeFontPadding = false
         }
         numberRow.addView(cpsView, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        numberRow.addView(text("CPS", 11f, ACID, true).apply {
+        numberRow.addView(text("CPS", 11f, GlassPalette.MUTED, true).apply {
             letterSpacing = 0.10f
             setPadding(0, 0, 0, dp(7))
         })
@@ -213,7 +213,7 @@ class MainActivity : Activity() {
             if (Build.VERSION.SDK_INT >= 21) {
                 progressTintList = ColorStateList.valueOf(CYAN)
                 thumbTintList = ColorStateList.valueOf(YELLOW)
-                progressBackgroundTintList = ColorStateList.valueOf(PURPLE)
+                progressBackgroundTintList = ColorStateList.valueOf(GlassPalette.ACCENT_DARK)
             }
             setPadding(0, 0, 0, 0)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -254,7 +254,7 @@ class MainActivity : Activity() {
             isChecked = prefs.getBoolean("adaptive_enabled", false)
             if (Build.VERSION.SDK_INT >= 21) {
                 thumbTintList = ColorStateList.valueOf(PAPER)
-                trackTintList = ColorStateList.valueOf(MAGENTA)
+                trackTintList = ColorStateList.valueOf(GlassPalette.ACCENT_DARK)
             }
             setOnCheckedChangeListener { _, checked ->
                 if (updatingAdaptiveSwitch) return@setOnCheckedChangeListener
@@ -283,15 +283,15 @@ class MainActivity : Activity() {
         // Flat action surfaces, one emphasized action only.
         val actions = panel()
         actions.addView(sectionLabel("02", "CONTROLES"))
-        val start = actionButton("INICIAR", ACID, INK) { sendCommand("start") }
+        val start = actionButton("INICIAR", GlassPalette.PAPER, GlassPalette.INK) { sendCommand("start") }
         actions.addView(start, fullWidth(dp(46)).apply { topMargin = dp(13) })
 
         val actionRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
         }
-        actionRow.addView(actionButton("PAUSAR", YELLOW, INK) { sendCommand("pause") }, halfWidth(dp(42)))
-        actionRow.addView(actionButton("REANUDAR", GREEN, INK) { sendCommand("resume") }, halfWidth(dp(42), dp(7)))
-        actionRow.addView(actionButton("DETENER", MAGENTA, INK) { sendCommand("stop") }, halfWidth(dp(42), dp(7)))
+        actionRow.addView(actionButton("PAUSAR", GlassPalette.SURFACE_RAISED, GlassPalette.PAPER) { sendCommand("pause") }, halfWidth(dp(42)))
+        actionRow.addView(actionButton("REANUDAR", GlassPalette.SURFACE_RAISED, GlassPalette.PAPER) { sendCommand("resume") }, halfWidth(dp(42), dp(7)))
+        actionRow.addView(actionButton("DETENER", GlassPalette.SURFACE_RAISED, GlassPalette.PAPER) { sendCommand("stop") }, halfWidth(dp(42), dp(7)))
         actions.addView(actionRow, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, dp(42)
         ).apply { topMargin = dp(7) })
@@ -336,18 +336,18 @@ class MainActivity : Activity() {
             "MODO GLOBAL: los toques se envían a cualquier app. Mantén el panel visible y pausa antes de usar el teléfono normalmente.",
             10f, MUTED
         ).apply { setPadding(0, dp(7), 0, dp(12)) })
-        tools.addView(actionButton("ABRIR PANEL FLOTANTE", MAGENTA, INK) { startOverlay() })
+        tools.addView(actionButton("ABRIR PANEL FLOTANTE", GlassPalette.SURFACE_RAISED, GlassPalette.PAPER) { startOverlay() })
         permissionsView = text("", 9f, MUTED).apply {
             setLineSpacing(dp(4).toFloat(), 1f)
             setPadding(0, dp(13), 0, dp(8))
         }
         tools.addView(permissionsView)
-        tools.addView(actionButton("PERMISO DE VENTANA", SURFACE_2, PAPER) {
+        tools.addView(actionButton("PERMISO DE VENTANA", GlassPalette.SURFACE_RAISED, GlassPalette.PAPER) {
             if (!Settings.canDrawOverlays(this)) {
                 startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
             } else toast("El permiso ya está activo.")
         })
-        tools.addView(actionButton("CONFIGURAR ACCESIBILIDAD", SURFACE_2, PAPER) {
+        tools.addView(actionButton("CONFIGURAR ACCESIBILIDAD", GlassPalette.SURFACE_RAISED, GlassPalette.PAPER) {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }, fullWidth(dp(39)).apply { topMargin = dp(6) })
         root.addView(tools, sectionMargins())
@@ -359,7 +359,7 @@ class MainActivity : Activity() {
             "Evalúa el detector local con secuencias sintéticas reproducibles. Sin TikTok, sin red y sin interacción con el motor de gestos.",
             10f, MUTED
         ).apply { setPadding(0, dp(8), 0, dp(12)) })
-        research.addView(actionButton("ABRIR LABORATORIO LOCAL", SURFACE_2, PAPER) {
+        research.addView(actionButton("ABRIR LABORATORIO LOCAL", GlassPalette.SURFACE_RAISED, GlassPalette.PAPER) {
             startActivity(Intent(this, ResearchLabActivity::class.java))
         }, fullWidth(dp(44)))
         root.addView(research, sectionMargins())
@@ -398,11 +398,20 @@ class MainActivity : Activity() {
     }
 
     private fun metricCell(label: String, value: String): Pair<View, TextView> {
-        val cell = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        cell.addView(text(label, 8f, MUTED, true).apply { letterSpacing = 0.06f })
+        val cell = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(11), dp(10), dp(8), dp(10))
+            background = PixelArtDrawable(
+                GlassPalette.SURFACE_RAISED,
+                GlassPalette.HAIRLINE,
+                GlassPalette.SHADOW,
+                dp(2)
+            )
+        }
+        cell.addView(text(label, 8f, MUTED, true).apply { letterSpacing = 0.08f })
         val valueView = text(value, 20f, PAPER, false).apply {
             typeface = Typeface.create("monospace", Typeface.BOLD)
-            setPadding(0, dp(5), 0, 0)
+            setPadding(0, dp(7), 0, 0)
         }
         cell.addView(valueView)
         return cell to valueView
@@ -410,8 +419,8 @@ class MainActivity : Activity() {
 
     private fun panel() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(15), dp(15), dp(15), dp(15))
-        background = pixel(SURFACE, CYAN, PURPLE)
+        setPadding(dp(16), dp(16), dp(16), dp(16))
+        background = pixel(SURFACE, GlassPalette.EDGE, GlassPalette.SHADOW)
     }
 
     private fun text(value: String, size: Float, color: Int, bold: Boolean = false) =
@@ -433,14 +442,16 @@ class MainActivity : Activity() {
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             isClickable = true
             isFocusable = true
-            background = pixel(fill, pixelEdge(fill), PURPLE)
+            background = GlassButtonStyle.create(fill, dp(3))
+            setPadding(dp(12), 0, dp(12), 0)
+            minHeight = dp(44)
             setOnClickListener { click() }
         }
 
     private fun divider() = View(this).apply { setBackgroundColor(HAIRLINE) }
 
     private fun pixel(fill: Int, edge: Int, shadow: Int) =
-        PixelArtDrawable(fill, GlassPalette.EDGE, GlassPalette.SHADOW, dp(3))
+        PixelArtDrawable(fill, edge, shadow, dp(3))
 
     private fun pixelEdge(fill: Int) = GlassPalette.EDGE
 

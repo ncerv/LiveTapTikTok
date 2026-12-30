@@ -41,6 +41,7 @@ class TapOverlayService : Service() {
     private var startButton: TextView? = null
     private var compactRunButton: TextView? = null
     private var minimizeButton: TextView? = null
+    private var panelStateDot: View? = null
     private var receiverRegistered = false
     private var panelExpanded = false
     private var markerPassThrough = false
@@ -143,7 +144,7 @@ class TapOverlayService : Service() {
         val panelWidth = min(dp(118), max(dp(112), resources.displayMetrics.widthPixels - dp(16)))
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(6), dp(6), dp(6), dp(6))
+            setPadding(dp(7), dp(7), dp(7), dp(7))
             background = rounded(GlassPalette.SURFACE, dp(13), GlassPalette.EDGE)
         }
 
@@ -160,6 +161,20 @@ class TapOverlayService : Service() {
             letterSpacing = 0.08f
         }
         header.addView(dragHandle, LinearLayout.LayoutParams(0, dp(28), 1f))
+
+        val initialState = prefs.getString("session_state", "STOPPED")
+        val initialDot = when (initialState) {
+            "RUNNING" -> GlassPalette.ACTIVE
+            "PAUSED" -> GlassPalette.PAUSED
+            else -> GlassPalette.MUTED
+        }
+        panelStateDot = View(this).apply {
+            background = PixelArtDrawable(initialDot, GlassPalette.EDGE, GlassPalette.SHADOW, dp(2))
+            contentDescription = "Indicador de estado del panel"
+        }
+        header.addView(panelStateDot, LinearLayout.LayoutParams(dp(6), dp(6)).apply {
+            rightMargin = dp(5)
+        })
 
         compactRunButton = makeButton("▶", GlassPalette.ACCENT, dp(23), dp(27)).apply {
             setOnClickListener { toggleRunState() }
@@ -542,6 +557,9 @@ class TapOverlayService : Service() {
             else -> GlassPalette.MUTED
         }
         stateLabel?.setTextColor(stateColor)
+        panelStateDot?.background = PixelArtDrawable(
+            stateColor, GlassPalette.EDGE, GlassPalette.SHADOW, dp(2)
+        )
         statsLabel?.text = String.format(
             java.util.Locale.US,
             "ANDROID OK %d\n%.1f CPS · GAP %d/%d ms",
@@ -573,7 +591,8 @@ class TapOverlayService : Service() {
         isClickable = true
         isFocusable = true
         minWidth = width
-        background = rounded(color, dp(7))
+        background = GlassButtonStyle.create(color, dp(3))
+        setPadding(dp(3), 0, dp(3), 0)
         layoutParams = LinearLayout.LayoutParams(width, height)
     }
 
@@ -608,7 +627,7 @@ class TapOverlayService : Service() {
     }
 
     private fun rounded(fill: Int, radius: Int, stroke: Int = fill) =
-        PixelArtDrawable(fill, GlassPalette.EDGE, GlassPalette.SHADOW, dp(3))
+        GlassButtonStyle.create(fill, dp(3))
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
 

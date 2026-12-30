@@ -12,11 +12,9 @@ import android.graphics.drawable.Drawable
 import kotlin.math.max
 
 /**
- * Lightweight stepped-voxel glass surface.
- *
- * The silhouette keeps a restrained pixel/bevel geometry; translucent graphite,
- * a top reflection, an inner rim and an offset shadow provide the liquid-glass
- * depth without runtime blur, continuous animation or external dependencies.
+ * Reusable stepped-voxel glass material. A layered offset silhouette, translucent
+ * beveled rim, neutral gradient, inner reflection and pixel facets create depth
+ * without realtime blur, animation, or changes to view behavior.
  */
 class PixelArtDrawable(
     private val fillColor: Int,
@@ -28,13 +26,17 @@ class PixelArtDrawable(
         style = Paint.Style.FILL
         isDither = true
     }
+    private var drawableAlpha = 255
+    private var drawableColorFilter: ColorFilter? = null
 
     override fun draw(canvas: Canvas) {
         val bounds = bounds
         val unit = max(1, cellSizePx).toFloat()
         if (bounds.width() <= unit * 4 || bounds.height() <= unit * 4) {
             paint.shader = null
-            paint.color = fillColor
+            paint.style = Paint.Style.FILL
+            paint.color = applyAlpha(fillColor)
+            paint.colorFilter = drawableColorFilter
             canvas.drawRect(bounds, paint)
             return
         }
@@ -43,62 +45,93 @@ class PixelArtDrawable(
         val top = bounds.top.toFloat()
         val right = bounds.right.toFloat()
         val bottom = bounds.bottom.toFloat()
+        val save = canvas.save()
+        canvas.clipRect(bounds)
 
-        // Soft-looking depth is represented with a low-cost offset silhouette.
         paint.shader = null
-        paint.color = shadowColor
-        canvas.drawPath(steppedPath(left, top + unit * 1.35f, right, bottom + unit * 1.35f, unit), paint)
+        paint.style = Paint.Style.FILL
+        paint.colorFilter = drawableColorFilter
+        paint.color = applyAlpha(shadowColor)
+        canvas.drawPath(
+            steppedPath(left, top + unit * 1.25f, right, bottom + unit * 1.25f, unit),
+            paint
+        )
 
         val outer = steppedPath(left, top, right, bottom, unit)
-        paint.color = edgeColor
+        paint.shader = LinearGradient(
+            0f, top, 0f, bottom,
+            intArrayOf(
+                applyAlpha(blend(edgeColor, Color.WHITE, 0.18f)),
+                applyAlpha(edgeColor),
+                applyAlpha(blend(edgeColor, Color.BLACK, 0.18f))
+            ),
+            floatArrayOf(0f, 0.52f, 1f),
+            Shader.TileMode.CLAMP
+        )
         canvas.drawPath(outer, paint)
+        paint.shader = null
 
         val inset = max(1f, unit * 0.72f)
         val inner = steppedPath(
-            left + inset,
-            top + inset,
-            right - inset,
-            bottom - inset,
+            left + inset, top + inset, right - inset, bottom - inset,
             max(1f, unit - 1f)
         )
         paint.shader = LinearGradient(
-            0f,
-            top + inset,
-            0f,
-            bottom - inset,
+            0f, top + inset, 0f, bottom - inset,
             intArrayOf(
-                blend(fillColor, Color.WHITE, 0.075f),
-                fillColor,
-                blend(fillColor, Color.BLACK, 0.11f)
+                applyAlpha(blend(fillColor, Color.WHITE, 0.105f)),
+                applyAlpha(fillColor),
+                applyAlpha(blend(fillColor, Color.BLACK, 0.13f))
             ),
-            floatArrayOf(0f, 0.42f, 1f),
+            floatArrayOf(0f, 0.44f, 1f),
             Shader.TileMode.CLAMP
         )
-        paint.color = Color.WHITE
         canvas.drawPath(inner, paint)
         paint.shader = null
 
-        // A broken, pixel-stepped specular edge is more restrained than a neon glow.
         paint.style = Paint.Style.STROKE
+        paint.strokeWidth = max(1f, unit * 0.34f)
+        paint.color = applyAlpha(0x36FFFFFF)
+        canvas.drawPath(inner, paint)
+
         paint.strokeWidth = max(1f, unit * 0.42f)
-        paint.color = 0x3FFFFFFF
+        paint.color = applyAlpha(0x52FFFFFF)
         val highlight = Path().apply {
-            moveTo(left + unit * 2.5f, top + unit * 1.1f)
-            lineTo(left + unit * 2.5f, top + unit * 0.62f)
-            lineTo(right - unit * 2.5f, top + unit * 0.62f)
+            moveTo(left + unit * 2.5f, top + unit * 1.08f)
+            lineTo(left + unit * 2.5f, top + unit * 0.56f)
+            lineTo(right - unit * 2.5f, top + unit * 0.56f)
         }
         canvas.drawPath(highlight, paint)
 
-        paint.strokeWidth = max(1f, unit * 0.28f)
-        paint.color = 0x1FFFFFFF
-        canvas.drawLine(
-            left + unit * 1.8f,
-            bottom - unit * 1.3f,
-            right - unit * 1.8f,
-            bottom - unit * 1.3f,
-            paint
-        )
         paint.style = Paint.Style.FILL
+        paint.color = applyAlpha(0x2FFFFFFF)
+        val glint = max(1f, unit * 0.55f)
+        canvas.drawRect(
+            left + unit * 2.7f, top + unit * 0.78f,
+            left + unit * 2.7f + glint, top + unit * 0.78f + glint, paint
+        )
+        canvas.drawRect(
+            left + unit * 2.7f + glint * 1.7f, top + unit * 0.78f,
+            left + unit * 2.7f + glint * 2.7f, top + unit * 0.78f + glint, paint
+        )
+
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = max(1f, unit * 0.26f)
+        paint.color = applyAlpha(0x20FFFFFF)
+        canvas.drawLine(
+            left + unit * 1.8f, bottom - unit * 1.3f,
+            right - unit * 1.8f, bottom - unit * 1.3f, paint
+        )
+
+        canvas.restoreToCount(save)
+        paint.shader = null
+        paint.style = Paint.Style.FILL
+        paint.colorFilter = drawableColorFilter
+    }
+
+    private fun applyAlpha(color: Int): Int {
+        val alpha = (Color.alpha(color) * drawableAlpha / 255f).toInt().coerceIn(0, 255)
+        return (color and 0x00FFFFFF) or (alpha shl 24)
     }
 
     private fun blend(base: Int, overlay: Int, amount: Float): Int {
@@ -143,11 +176,12 @@ class PixelArtDrawable(
     }
 
     override fun setAlpha(alpha: Int) {
-        paint.alpha = alpha.coerceIn(0, 255)
+        drawableAlpha = alpha.coerceIn(0, 255)
         invalidateSelf()
     }
 
     override fun setColorFilter(colorFilter: ColorFilter?) {
+        drawableColorFilter = colorFilter
         paint.colorFilter = colorFilter
         invalidateSelf()
     }
