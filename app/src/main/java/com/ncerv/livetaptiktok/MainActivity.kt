@@ -354,7 +354,7 @@ class MainActivity : Activity() {
 
         root.addView(text(
             "LIVETAP  /  PIXEL 3D GLASS",
-            8f, 0xFF606A61.toInt(), true
+            8f, GlassPalette.MUTED, true
         ).apply {
             letterSpacing = 0.14f
             gravity = Gravity.CENTER
