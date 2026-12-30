@@ -157,6 +157,7 @@ class ResearchLabActivity : Activity() {
         val previous = LocalResearchHistory.load(this).getOrNull(1)
         val out = StringBuilder()
         out.append("RUN ID      ").append(run.runId).append('\n')
+        out.append("FECHA       ").append(displayDate.format(Date(run.executedAtEpochMs))).append('\n')
         out.append("DATASET     ").append(run.scenarioResults.joinToString(",") { it.datasetId }).append('\n')
         out.append("SEED        ").append(run.seed).append('\n')
         out.append("DETECTOR    ").append(run.detectorVersion).append('\n')

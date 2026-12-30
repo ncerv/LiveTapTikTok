@@ -214,6 +214,8 @@ internal object LocalAdversarialLab {
                 }
             }
             "noise" -> repeat(count) {
+                // Missing observations are omitted from the synthetic sequence.
+                if (random.nextDouble() < 0.05) return@repeat
                 val next = if (random.nextDouble() < 0.09) {
                     420.0 + random.nextDouble() * 1_000.0
                 } else {
